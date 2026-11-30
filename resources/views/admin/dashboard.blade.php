@@ -111,10 +111,19 @@
                 <i class="bi bi-plus-circle"></i>
                 <span>+ Booking Manual</span>
             </a>
-            <a href="{{ route('admin.export_excel', ['schedule_date' => $scheduleDate]) }}" class="btn btn-success px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap">
-                <i class="bi bi-file-earmark-excel-fill"></i>
-                <span>Export Excel</span>
-            </a>
+            <form action="{{ route('admin.export_excel') }}" method="GET" class="d-flex align-items-center gap-1.5 m-0">
+                <input type="month"
+                       name="month"
+                       value="{{ substr($scheduleDate ?? date('Y-m-d'), 0, 7) }}"
+                       class="form-control form-control-sm fw-semibold"
+                       style="width: 142px; height: 38px;"
+                       title="Pilih Bulan & Tahun Export Excel"
+                       required>
+                <button type="submit" class="btn btn-success px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap flex-grow-1" style="height: 38px;">
+                    <i class="bi bi-file-earmark-excel-fill"></i>
+                    <span>Export Excel</span>
+                </button>
+            </form>
             <button type="button" class="btn btn-outline-secondary px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap" data-bs-toggle="modal" data-bs-target="#venueSettingsModal">
                 <i class="bi bi-gear-fill"></i>
                 <span>Pengaturan Venue</span>

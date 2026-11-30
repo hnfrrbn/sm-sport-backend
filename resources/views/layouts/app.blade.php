@@ -166,6 +166,19 @@
             background-color: var(--primary-emerald-light);
         }
 
+        .nav-uniform-item {
+            height: 38px !important;
+            padding: 0 14px !important;
+            font-size: 14px !important;
+            border-radius: 10px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 6px !important;
+            line-height: 1 !important;
+            white-space: nowrap !important;
+        }
+
         /* Buttons & Touch Targets */
         .btn {
             font-weight: 600;
@@ -363,7 +376,7 @@
 
     <!-- NAVBAR STICKY GLOBAL: Logo, Pesan Lapangan, Cek Status, Login Admin -->
     <nav class="navbar navbar-expand-lg site-navbar w-full sticky top-0 z-50 bg-white border-b border-slate-200 transition-all duration-300">
-        <div class="container max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div class="container max-w-6xl mx-auto px-4 sm:px-6 h-16" style="display: flex; align-items: center; justify-content: space-between;">
             <a class="navbar-brand flex items-center gap-2.5 m-0" href="{{ route('home') }}">
                 <span class="brand-monogram">SM</span>
                 <span>SM Sport Center</span>
@@ -375,47 +388,41 @@
             </button>
 
             <div class="collapse navbar-collapse bg-white border-t border-slate-200 shadow-lg px-4 py-4 space-y-2 transition-all duration-200 ease-out md:static md:flex md:items-center md:gap-6 md:bg-transparent md:shadow-none md:border-0 md:p-0 md:mt-0" id="navbarContent">
-                <ul class="navbar-nav ms-auto flex items-center gap-1 lg:gap-2">
+                <ul class="navbar-nav ms-auto flex items-center gap-2 mb-0">
                     <li class="nav-item flex items-center">
-                        <a class="nav-link fw-semibold w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200 ease-out {{ request()->routeIs('home') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('home') }}">
+                        <a class="nav-link nav-uniform-item fw-semibold transition-all duration-200 ease-out {{ request()->routeIs('home') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('home') }}">
                             <i class="bi bi-house-door"></i>
                             <span>Beranda</span>
                         </a>
                     </li>
                     <li class="nav-item flex items-center">
-                        <a class="nav-link fw-semibold w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200 ease-out {{ request()->routeIs('reservations.create') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('reservations.create') }}">
-                            <i class="bi bi-calendar-check"></i>
-                            <span>Pesan Lapangan</span>
-                        </a>
-                    </li>
-                    <li class="nav-item flex items-center">
-                        <a class="nav-link fw-semibold w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200 ease-out {{ request()->routeIs('reservations.check') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('reservations.check') }}">
+                        <a class="nav-link nav-uniform-item fw-semibold transition-all duration-200 ease-out {{ request()->routeIs('reservations.check') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('reservations.check') }}">
                             <i class="bi bi-search"></i>
                             <span>Cek Status Pesanan</span>
                         </a>
                     </li>
                     @auth
                         @if(auth()->user()->isAdmin())
-                            <li class="nav-item flex items-center ms-lg-2">
-                                <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white transition-all duration-200 ease-out text-decoration-none">
+                            <li class="nav-item flex items-center">
+                                <a href="{{ route('admin.dashboard') }}" class="nav-uniform-item fw-semibold bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white transition-all duration-200 ease-out text-decoration-none">
                                     <i class="bi bi-speedometer2"></i>
                                     <span>Dashboard Admin</span>
                                 </a>
                             </li>
-                            <li class="nav-item flex items-center ms-lg-1">
-                                <form action="{{ route('logout') }}" method="POST" class="d-inline m-0">
+                            <li class="nav-item flex items-center">
+                                <form action="{{ route('logout') }}" method="POST" class="d-inline-flex align-items-center m-0">
                                     @csrf
-                                    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all duration-200 ease-out" title="Keluar dari Akun Admin">
+                                    <button type="submit" class="nav-uniform-item fw-semibold bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all duration-200 ease-out" title="Keluar dari Akun Admin">
                                         <i class="bi bi-box-arrow-right"></i>
                                         <span>Logout</span>
                                     </button>
                                 </form>
                             </li>
                         @else
-                            <li class="nav-item flex items-center ms-lg-2">
-                                <form action="{{ route('logout') }}" method="POST" class="d-inline m-0">
+                            <li class="nav-item flex items-center">
+                                <form action="{{ route('logout') }}" method="POST" class="d-inline-flex align-items-center m-0">
                                     @csrf
-                                    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all duration-200 ease-out">
+                                    <button type="submit" class="nav-uniform-item fw-semibold bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all duration-200 ease-out">
                                         <i class="bi bi-box-arrow-right"></i>
                                         <span>Logout</span>
                                     </button>
@@ -423,8 +430,8 @@
                             </li>
                         @endif
                     @else
-                        <li class="nav-item flex items-center ms-lg-2">
-                            <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all duration-200 ease-out text-decoration-none" title="Masuk ke Panel Pengelola">
+                        <li class="nav-item flex items-center">
+                            <a href="{{ route('login') }}" class="nav-uniform-item fw-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all duration-200 ease-out text-decoration-none" title="Masuk ke Panel Pengelola">
                                 <i class="bi bi-lock"></i>
                                 <span>Login Admin</span>
                             </a>

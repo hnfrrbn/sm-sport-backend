@@ -46,22 +46,48 @@
                         <h2 class="h6 fw-bold mb-0 text-dark">1. Pilih Jadwal</h2>
                     </div>
                     <div class="card-body p-3 p-md-4">
-                        <!-- 1.1 Dropdown Pemilihan Lapangan -->
-                        <div class="mb-3">
-                            <label for="fieldSelect" class="form-label small fw-semibold text-dark mb-1">
+                        <!-- 1.1 Grid Kartu Pilihan Lapangan -->
+                        @php
+                            $selectedFieldId = old('field_id', request('field_id'));
+                            if (!$selectedFieldId && $fields->isNotEmpty()) {
+                                $selectedFieldId = $fields->first()->id;
+                            }
+                        @endphp
+                        <div class="mb-4">
+                            <label class="form-label small fw-semibold text-dark mb-2">
                                 Pilih Lapangan
                             </label>
-                            <select name="field_id" id="fieldSelect" class="form-select fw-semibold @error('field_id') is-invalid @enderror" required>
+                            <input type="hidden" name="field_id" id="fieldIdInput" value="{{ $selectedFieldId }}" required>
+                            <div class="field-cards-grid" id="fieldCardsGrid">
                                 @foreach($fields as $f)
-                                    <option value="{{ $f->id }}" 
-                                            data-name="{{ $f->name }}" 
-                                            data-type="{{ ucfirst($f->type) }}" 
-                                            data-price="{{ $f->price_per_hour }}"
-                                            @if(old('field_id', request('field_id')) == $f->id || ($loop->first && !request('field_id') && !old('field_id'))) selected @endif>
-                                        {{ $f->name }} ({{ ucfirst($f->type) }}) — Rp {{ number_format($f->price_per_hour, 0, ',', '.') }} / jam
-                                    </option>
+                                    @php
+                                        $isActiveField = (string)$selectedFieldId === (string)$f->id;
+                                        $isFutsal = strtolower($f->type) === 'futsal';
+                                    @endphp
+                                    <button type="button"
+                                            class="field-card-btn {{ $isActiveField ? 'active' : '' }}"
+                                            data-id="{{ $f->id }}"
+                                            data-name="{{ $f->name }}"
+                                            data-type="{{ ucfirst($f->type) }}"
+                                            data-price="{{ $f->price_per_hour }}">
+                                        <div style="min-width: 0; flex: 1;">
+                                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                                                <span style="font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.2;">{{ $f->name }}</span>
+                                                <span style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 9999px; {{ $isFutsal ? 'background-color: #dcfce7; color: #166534;' : 'background-color: #dbeafe; color: #1e40af;' }}">
+                                                    {{ strtoupper($f->type) }}
+                                                </span>
+                                            </div>
+                                            <div style="font-size: 13.5px; font-weight: 700; color: #059669;">
+                                                Rp {{ number_format($f->price_per_hour, 0, ',', '.') }} / jam
+                                            </div>
+                                        </div>
+                                        <div class="field-selected-badge" style="display: {{ $isActiveField ? 'inline-flex' : 'none' }}; align-items: center; gap: 4px; background-color: #059669; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 9999px; white-space: nowrap; flex-shrink: 0;">
+                                            <i class="bi bi-check-lg"></i>
+                                            <span>Dipilih</span>
+                                        </div>
+                                    </button>
                                 @endforeach
-                            </select>
+                            </div>
                         </div>
 
                         <!-- 1.2 Barisan Kotak Tanggal Horizontal -->
@@ -329,33 +355,46 @@
             </div>
         </div>
 
-        <!-- 4. STICKY BOTTOM BAR ALA AYO (KHUSUS MOBILE, DISEMBUNYIKAN DI DESKTOP) -->
-        <div id="stickyBottomBar" class="sticky-bottom-bar block lg:hidden d-none">
-            <div class="container px-3">
-                <div class="d-flex align-items-center justify-content-between gap-2">
-                    <div class="min-w-0">
-                        <div class="text-muted text-truncate text-xs sm:text-sm" style="font-size: 0.75rem;" id="stickyHourLabel">
-                            <i class="bi bi-clock text-success me-1"></i> <span id="stickyHourText">0 Jam Terpilih</span>
-                        </div>
-                        <div class="d-flex align-items-baseline gap-1">
-                            <span class="small text-muted d-none d-sm-inline">Total:</span>
-                            <span class="fs-6 fs-sm-5 fw-bolder text-success" id="stickyTotalPrice">Rp 0</span>
-                        </div>
-                    </div>
-                    <div class="flex-shrink-0">
-                        <button type="button" class="btn btn-primary btn-sm btn-sm-md px-3 px-sm-4 py-2 fw-bold shadow-sm text-xs sm:text-sm" id="btnStickySubmit" style="white-space: nowrap;">
-                            Lanjut Pemesanan <i class="bi bi-arrow-right ms-1"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
     </form>
 </div>
 
 @push('styles')
 <style>
+    /* Grid Kartu Pilihan Lapangan */
+    .field-cards-grid {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+        width: 100% !important;
+    }
+    @media (min-width: 640px) {
+        .field-cards-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        }
+    }
+    .field-card-btn {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 12px !important;
+        width: 100% !important;
+        padding: 14px 16px !important;
+        border-radius: 14px !important;
+        border: 1px solid #E2E8F0 !important;
+        background-color: #FFFFFF !important;
+        text-align: left !important;
+        cursor: pointer !important;
+        transition: all 0.15s ease !important;
+    }
+    .field-card-btn:hover {
+        border-color: #10B981 !important;
+        background-color: #F8FAFC !important;
+    }
+    .field-card-btn.active {
+        border: 2px solid #059669 !important;
+        background-color: #ECFDF5 !important;
+    }
+
     /* Barisan Tanggal Horizontal ala AYO */
     .date-scroll-container {
         display: flex;
@@ -633,7 +672,8 @@
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const fieldSelect = document.getElementById('fieldSelect');
+    const fieldIdInput = document.getElementById('fieldIdInput');
+    const fieldCardButtons = document.querySelectorAll('.field-card-btn');
     const dateInput = document.getElementById('dateInput');
     const hiddenDateVal = document.getElementById('hiddenDateVal');
     const dateButtons = document.querySelectorAll('.date-card-btn');
@@ -648,12 +688,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const summaryCalculationText = document.getElementById('summaryCalculationText');
     const summaryRate = document.getElementById('summaryRate');
     const summaryTotalPrice = document.getElementById('summaryTotalPrice');
-
-    // Sticky Bottom Bar Elements
-    const stickyBottomBar = document.getElementById('stickyBottomBar');
-    const stickyHourText = document.getElementById('stickyHourText');
-    const stickyTotalPrice = document.getElementById('stickyTotalPrice');
-    const btnStickySubmit = document.getElementById('btnStickySubmit');
 
     // Form inputs & button
     const bookingForm = document.getElementById('bookingForm');
@@ -672,6 +706,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
     const padHour = (h) => String(h).padStart(2, '0') + ':00';
+
+    // Field Card Button Click
+    fieldCardButtons.forEach(btn => {
+        btn.addEventListener('click', function () {
+            fieldCardButtons.forEach(b => {
+                b.classList.remove('active');
+                const badge = b.querySelector('.field-selected-badge');
+                if (badge) badge.style.display = 'none';
+            });
+            this.classList.add('active');
+            const activeBadge = this.querySelector('.field-selected-badge');
+            if (activeBadge) activeBadge.style.display = 'inline-flex';
+            if (fieldIdInput) fieldIdInput.value = this.dataset.id;
+            selectedHours = [];
+            loadSchedule();
+        });
+    });
 
     // Date Card Button Click
     dateButtons.forEach(btn => {
@@ -703,13 +754,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    fieldSelect.addEventListener('change', function () {
-        selectedHours = [];
-        loadSchedule();
-    });
-
     function loadSchedule() {
-        const fieldId = fieldSelect ? fieldSelect.value : '';
+        const fieldId = fieldIdInput ? fieldIdInput.value : '';
         const date = hiddenDateVal ? hiddenDateVal.value : (dateInput ? dateInput.value : '');
         if (!fieldId || !date) return;
 
@@ -842,10 +888,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function updateSummary() {
-        const opt = fieldSelect.options[fieldSelect.selectedIndex];
-        const basePrice = opt ? Number(opt.dataset.price || 0) : 0;
-        const fieldName = opt ? opt.dataset.name : '-';
-        const fieldType = opt ? opt.dataset.type : '-';
+        const activeCard = document.querySelector('.field-card-btn.active') || fieldCardButtons[0] || null;
+        const basePrice = activeCard ? Number(activeCard.dataset.price || 0) : 0;
+        const fieldName = activeCard ? activeCard.dataset.name : '-';
+        const fieldType = activeCard ? activeCard.dataset.type : '-';
         const dateVal = hiddenDateVal.value || dateInput.value;
 
         summaryFieldName.textContent = fieldName;
@@ -865,8 +911,6 @@ document.addEventListener('DOMContentLoaded', function () {
             hiddenEndTime.value = '';
             btnSubmitBooking.disabled = true;
             btnSubmitBooking.innerHTML = 'Pilih Slot Jam Dahulu';
-            stickyBottomBar.classList.add('d-none');
-            document.body.classList.remove('has-sticky-bar');
             return;
         }
 
@@ -893,32 +937,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         btnSubmitBooking.disabled = false;
         btnSubmitBooking.innerHTML = 'Lanjutkan ke Pembayaran';
-
-        stickyHourText.textContent = `${durHours} Jam (${sStr} - ${eStr} WIB)`;
-        stickyTotalPrice.textContent = formatRp(total);
-        stickyBottomBar.classList.remove('d-none');
-        document.body.classList.add('has-sticky-bar');
-    }
-
-    if (btnStickySubmit) {
-        btnStickySubmit.addEventListener('click', function () {
-            const nameInput = document.getElementById('customer_name');
-            const phoneInput = document.getElementById('customer_phone');
-
-            if (nameInput && (!nameInput.value || !phoneInput.value)) {
-                const step2 = document.getElementById('stepDataPemesan');
-                if (step2) {
-                    step2.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    if (!nameInput.value) {
-                        nameInput.focus();
-                    } else if (phoneInput && !phoneInput.value) {
-                        phoneInput.focus();
-                    }
-                }
-            } else {
-                bookingForm.submit();
-            }
-        });
     }
 
     // Initial load

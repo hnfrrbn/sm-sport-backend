@@ -97,10 +97,10 @@ class AdminController extends Controller
             ->latest()
             ->get();
 
-        // Reservations for table (up to 200 latest, sorted by date & time)
+        // Reservations for table (up to 200 latest, sorted newest first)
         $recentReservations = Reservation::with(['user', 'field', 'transaction'])
-            ->orderBy('reservation_date', 'desc')
-            ->orderBy('start_time', 'asc')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->take(200)
             ->get();
 
@@ -1298,10 +1298,15 @@ class AdminController extends Controller
         }
 
         $indoMonthsFull = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $monthParam = $request->query('month');
         $scheduleDateParam = $request->query('schedule_date');
-        $parsedDate = ($scheduleDateParam && preg_match('/^\d{4}-\d{2}-\d{2}$/', $scheduleDateParam))
-            ? Carbon::parse($scheduleDateParam, 'Asia/Jakarta')
-            : Carbon::now('Asia/Jakarta');
+        if ($monthParam && preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
+            $parsedDate = Carbon::createFromFormat('Y-m', $monthParam, 'Asia/Jakarta')->startOfMonth();
+        } elseif ($scheduleDateParam && preg_match('/^\d{4}-\d{2}-\d{2}$/', $scheduleDateParam)) {
+            $parsedDate = Carbon::parse($scheduleDateParam, 'Asia/Jakarta');
+        } else {
+            $parsedDate = Carbon::now('Asia/Jakarta');
+        }
 
         $selectedYear = (int) $parsedDate->year;
         $selectedMonth = (int) $parsedDate->month;
