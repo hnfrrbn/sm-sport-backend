@@ -64,7 +64,9 @@ Route::get('/fields/{field}', [FieldController::class, 'show'])->name('fields.sh
 // Public: Alur Pemesanan Pelanggan (Guest Booking Tanpa Wajib Login)
 Route::get('/reservations', [ReservationController::class, 'create'])->name('reservations.create');
 Route::redirect('/reservations/create', '/reservations');
-Route::post('/reservations', [ReservationController::class, 'store'])->name('reservations.store');
+Route::post('/reservations', [ReservationController::class, 'store'])
+    ->middleware('throttle:15,1')
+    ->name('reservations.store');
 Route::get('/reservations/{reservation}', [ReservationController::class, 'show'])->name('reservations.show');
 Route::post('/reservations/{reservation}/upload-proof', [ReservationController::class, 'uploadProof'])->name('reservations.upload_proof');
 Route::get('/reservations/{reservation}/ticket', [ReservationController::class, 'ticket'])->name('reservations.ticket');
@@ -72,7 +74,9 @@ Route::post('/reservations/{reservation}/transaction', [ReservationController::c
 Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel'])->name('reservations.cancel');
 
 // Public: Fitur Cek Status Pesanan (via Kode Booking atau WhatsApp)
-Route::match(['get', 'post'], '/cek-pesanan', [ReservationController::class, 'checkOrder'])->name('reservations.check');
+Route::match(['get', 'post'], '/cek-pesanan', [ReservationController::class, 'checkOrder'])
+    ->middleware('throttle:30,1')
+    ->name('reservations.check');
 
 // Public: Mock Payment Flows (QRIS, VA, E-Wallet)
 Route::get('/payments/qris/{transaction}', [App\Http\Controllers\QrisController::class, 'show'])->name('payments.qris');
@@ -93,7 +97,7 @@ Route::get('/payments/ewallet/status/{transaction}', [App\Http\Controllers\EWall
 // Auth: Login & Register
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::post('/demo-login/{role}', [AuthController::class, 'demoLogin'])->name('demo.login');
     Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
@@ -123,6 +127,7 @@ Route::middleware(['auth'])->group(function () {
 // Admin Management Panel
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/export-excel', [AdminController::class, 'exportExcel'])->name('export_excel');
 
     Route::resource('fields', FieldController::class);
     Route::resource('users', UserController::class);
@@ -140,4 +145,5 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('/manual-booking', [AdminController::class, 'manualBookingForm'])->name('manual_booking');
     Route::post('/manual-booking', [AdminController::class, 'storeManualBooking'])->name('manual_booking.store');
+    Route::post('/settings', [AdminController::class, 'updateSettings'])->name('settings.update');
 });

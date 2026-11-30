@@ -47,6 +47,7 @@ class Reservation extends Model
         'reservation_date' => 'date',
         'start_time' => 'datetime:H:i:s',
         'end_time' => 'datetime:H:i:s',
+        'duration_hours' => 'float',
         'total_price' => 'float',
         'cancelled_at' => 'datetime',
     ];
@@ -76,15 +77,15 @@ class Reservation extends Model
     }
 
     /**
-     * Calculate duration in hours
+     * Calculate duration in hours (supports decimal e.g. 1.5 hours for 90 mins)
      */
-    public function calculateDuration(): int
+    public function calculateDuration(): float
     {
         $startDate = $this->normalizeTimeValue($this->start_time);
         $endDate = $this->normalizeTimeValue($this->end_time);
 
         if (! $startDate || ! $endDate) {
-            return 0;
+            return 0.0;
         }
 
         if ($endDate->lessThan($startDate)) {
@@ -93,7 +94,16 @@ class Reservation extends Model
 
         $minutes = $startDate->diffInMinutes($endDate, false);
 
-        return (int) max(0, round($minutes / 60));
+        return (float) max(0, round($minutes / 60, 2));
+    }
+
+    /**
+     * Clean formatted duration e.g. "1.5" or "2"
+     */
+    public function getFormattedDurationAttribute(): string
+    {
+        $val = (float) ($this->duration_hours ?? $this->calculateDuration());
+        return rtrim(rtrim(number_format($val, 2, '.', ''), '0'), '.');
     }
 
     protected function normalizeTimeValue($value): ?Carbon
@@ -125,12 +135,61 @@ class Reservation extends Model
     }
 
     /**
-     * Calculate total price based on duration and field price
+     * Calculate total price based on duration, date, and dynamic field pricing
      */
     public function calculateTotalPrice(): float
     {
+        if ($this->field && $this->reservation_date && $this->start_time && $this->end_time) {
+            $dateStr = \Carbon\Carbon::parse($this->reservation_date)->toDateString();
+            $sStr = is_object($this->start_time) ? $this->start_time->format('H:i:s') : $this->start_time;
+            $eStr = is_object($this->end_time) ? $this->end_time->format('H:i:s') : $this->end_time;
+            return $this->field->calculateDynamicPrice($dateStr, $sStr, $eStr);
+        }
+
         $duration = $this->duration_hours ?? $this->calculateDuration();
-        return $duration * $this->field->price_per_hour;
+        return $duration * ($this->field?->price_per_hour ?? 0);
+    }
+
+    /**
+     * Get payment deadline Carbon instance for pending reservations
+     */
+    public function getPaymentDeadlineAttribute(): ?Carbon
+    {
+        if (! $this->created_at) {
+            return null;
+        }
+        $minutes = max(5, (int) Setting::getValue('payment_expiry_minutes', 60));
+        return $this->created_at->copy()->timezone('Asia/Jakarta')->addMinutes($minutes);
+    }
+
+    /**
+     * Auto-expire stale pending reservations that exceeded payment expiry minutes
+     */
+    public static function expireStalePending(): int
+    {
+        $minutes = max(5, (int) Setting::getValue('payment_expiry_minutes', 60));
+        $cutoff = Carbon::now()->subMinutes($minutes);
+
+        $stale = self::with('transaction')
+            ->where('status', 'pending')
+            ->where('created_at', '<', $cutoff)
+            ->get();
+
+        $count = 0;
+        foreach ($stale as $res) {
+            $res->status = 'cancelled';
+            $res->cancelled_at = Carbon::now('Asia/Jakarta');
+            $res->cancellation_reason = "Kedaluwarsa otomatis (melewati batas waktu pembayaran {$minutes} menit).";
+            $res->save();
+
+            if ($res->transaction && ! in_array(strtolower($res->transaction->status), ['paid', 'completed'])) {
+                $res->transaction->status = 'cancelled';
+                $res->transaction->save();
+            }
+            $count++;
+        }
+
+        return $count;
     }
 
     /**

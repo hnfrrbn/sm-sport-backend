@@ -5,12 +5,18 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Field;
 use App\Models\Reservation;
+use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class AdminController extends Controller
 {
@@ -23,6 +29,9 @@ class AdminController extends Controller
         if (! $user || ! $user->isAdmin()) {
             abort(403, 'Hanya admin yang dapat mengakses halaman ini');
         }
+
+        // Otomatis batalkan pesanan pending yang melewati batas waktu bayar
+        Reservation::expireStalePending();
 
         $indoDaysFull = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
         $indoMonthsFull = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -55,7 +64,7 @@ class AdminController extends Controller
         // PENDAPATAN HARI INI / TANGGAL TERPILIH:
         // Hitung jumlah (SUM) kolom total_price dari seluruh reservasi yang berstatus confirmed / lunas pada tanggal yang sedang dipilih
         $todayRevenue = (float) Reservation::whereDate('reservation_date', $scheduleDate)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed', 'paid', 'lunas'])
             ->sum('total_price');
 
         // PENDAPATAN BULANAN & TAHUNAN (Sesuai Bulan & Tahun dari Tanggal Terpilih):
@@ -67,11 +76,11 @@ class AdminController extends Controller
 
         $monthlyRevenue = (float) Reservation::whereYear('reservation_date', $selectedYear)
             ->whereMonth('reservation_date', $selectedMonth)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed', 'paid', 'lunas'])
             ->sum('total_price');
 
         $yearlyRevenue = (float) Reservation::whereYear('reservation_date', $selectedYear)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed', 'paid', 'lunas'])
             ->sum('total_price');
 
         // Jumlah sesi main aktif (pending & confirmed) pada tanggal yang sedang dipilih
@@ -88,11 +97,11 @@ class AdminController extends Controller
             ->latest()
             ->get();
 
-        // Reservations for table (up to 50 latest, sorted by date & time)
+        // Reservations for table (up to 200 latest, sorted by date & time)
         $recentReservations = Reservation::with(['user', 'field', 'transaction'])
             ->orderBy('reservation_date', 'desc')
             ->orderBy('start_time', 'asc')
-            ->take(50)
+            ->take(200)
             ->get();
 
         $now = Carbon::today();
@@ -336,12 +345,87 @@ class AdminController extends Controller
                 }
             }
 
+            // Kumpulkan blok jadwal terisi presisi menit untuk lapangan ini pada tanggal terpilih
+            $bookedBlocks = $selectedDateReservations
+                ->filter(fn ($r) => $r->field_id == $field->id)
+                ->sortBy('start_str')
+                ->map(function ($r) use ($resolveCustomerName) {
+                    $isConf = in_array(strtolower($r->status), ['confirmed', 'paid', 'lunas', 'dp']);
+                    return [
+                        'start' => $r->start_str,
+                        'end' => $r->end_str,
+                        'customer_name' => $resolveCustomerName($r),
+                        'customer_phone' => $r->customer_phone ?: ($r->user?->phone ?? '-'),
+                        'res_status' => $isConf ? 'confirmed' : 'pending',
+                        'res_id' => $r->id,
+                        'booking_code' => $r->code,
+                        'total_price' => $r->total_price,
+                        'notes' => $r->notes,
+                    ];
+                })
+                ->values()
+                ->all();
+
             $courtMonitoring[] = [
                 'field' => $field,
                 'realtime' => $realtimeBadge,
                 'slots' => $fieldSlots,
+                'booked_blocks' => $bookedBlocks,
             ];
         }
+
+        // 5. Data Sinkron untuk Export Excel (Sheet 1: Rekap_Reservasi & Sheet 2: Ringkasan_Omzet)
+        $monthReservations = Reservation::with(['field', 'user', 'transaction'])
+            ->whereYear('reservation_date', $selectedYear)
+            ->whereMonth('reservation_date', $selectedMonth)
+            ->orderBy('reservation_date', 'asc')
+            ->orderBy('start_time', 'asc')
+            ->get();
+
+        $exportReservations = $monthReservations->map(function ($r) use ($resolveCustomerName) {
+            $cName = $resolveCustomerName($r);
+            $cPhone = trim($r->customer_phone ?? '');
+            if (empty($cPhone) || $cPhone === '-') {
+                $cPhone = ($r->user && ! $r->user->isAdmin()) ? ($r->user->phone ?? '-') : '-';
+            }
+            $sTime = is_object($r->start_time) ? $r->start_time->format('H:i') : substr($r->start_time, 0, 5);
+            $eTime = is_object($r->end_time) ? $r->end_time->format('H:i') : substr($r->end_time, 0, 5);
+            $dur = (float) ($r->duration_hours ?: 1);
+            $rate = (float) ($r->field?->price_per_hour ?? 0);
+            $total = (float) $r->total_price;
+            $statusRaw = strtolower($r->status);
+            $isPaid = in_array($statusRaw, ['confirmed', 'paid', 'lunas']);
+            $statusLabel = $isPaid ? 'Lunas' : ($statusRaw === 'cancelled' ? 'Batal' : 'Menunggu Bayar');
+
+            return [
+                'code' => $r->code,
+                'date' => Carbon::parse($r->reservation_date)->format('d/m/Y'),
+                'customer_name' => $cName,
+                'customer_phone' => $cPhone,
+                'field_name' => $r->field?->name ?? '-',
+                'category' => ucfirst($r->field?->type ?? '-'),
+                'time_range' => $sTime . ' - ' . $eTime . ' WIB',
+                'duration' => $dur,
+                'rate' => $rate,
+                'total_price' => $total,
+                'status' => $statusLabel,
+                'is_paid' => $isPaid,
+            ];
+        })->values();
+
+        $exportSummaryByField = $fieldsForSchedule->map(function ($field) use ($monthReservations) {
+            $paidForField = $monthReservations->filter(function ($r) use ($field) {
+                return $r->field_id == $field->id && in_array(strtolower($r->status), ['confirmed', 'paid', 'lunas']);
+            });
+
+            return [
+                'field_name' => $field->name,
+                'category' => ucfirst($field->type),
+                'paid_sessions' => $paidForField->count(),
+                'total_hours' => (int) $paidForField->sum('duration_hours'),
+                'total_revenue' => (float) $paidForField->sum('total_price'),
+            ];
+        })->values();
 
         return view('admin.dashboard', [
             'totalUsers' => $totalUsers,
@@ -353,6 +437,8 @@ class AdminController extends Controller
             'yearlyRevenue' => $yearlyRevenue,
             'selectedMonthLabel' => $selectedMonthLabel,
             'selectedYearLabel' => $selectedYearLabel,
+            'selectedMonthName' => $selectedMonthName,
+            'selectedYear' => $selectedYear,
             'todayBookingsCount' => $todayBookingsCount,
             'todayPlayingCount' => $todayPlayingCount,
             'todayDateIndo' => $todayDateIndo,
@@ -371,6 +457,8 @@ class AdminController extends Controller
             'todayStr' => $todayStr,
             'tomorrowStr' => $tomorrowStr,
             'timeSlots' => $timeSlots,
+            'exportReservations' => $exportReservations,
+            'exportSummaryByField' => $exportSummaryByField,
         ]);
     }
 
@@ -471,43 +559,97 @@ class AdminController extends Controller
             abort(403, 'Unauthorized');
         }
 
+        $rawName = ucwords(strtolower(trim((string) $request->input('customer_name', ''))));
+        $rawPhone = preg_replace('/[\s\-\(\)\.]+/', '', trim((string) $request->input('customer_phone', '')));
+        if (str_starts_with($rawPhone, '+62')) {
+            $rawPhone = '0' . substr($rawPhone, 3);
+        } elseif (str_starts_with($rawPhone, '62')) {
+            $rawPhone = '0' . substr($rawPhone, 2);
+        }
+        $request->merge([
+            'customer_name' => $rawName,
+            'customer_phone' => $rawPhone,
+        ]);
+
         $validated = $request->validate([
-            'customer_name' => ['required', 'string', 'max:255'],
-            'customer_phone' => ['required', 'string', 'max:20'],
+            'customer_name' => ['required', 'string', 'min:3', 'max:255'],
+            'customer_phone' => [
+                'required',
+                'string',
+                'regex:/^08[0-9]{8,12}$/',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $invalidDummies = [
+                        '01234567890',
+                        '08123456789',
+                        '081234567890',
+                        '08987654321',
+                        '089876543210',
+                    ];
+                    if (in_array($value, $invalidDummies, true) || preg_match('/^08(\d)\1{6,}$/', $value)) {
+                        $fail('Nomor WhatsApp tidak valid. Gunakan nomor WhatsApp Indonesia aktif yang benar.');
+                    }
+                },
+            ],
             'field_id' => ['required', 'exists:fields,id'],
             'reservation_date' => ['required', 'date', 'after_or_equal:today'],
             'start_time' => ['required'],
             'end_time' => ['required'],
             'payment_status' => ['required', 'in:paid,pending'],
             'payment_method' => ['required', 'string'],
+            'repeat_weeks' => ['nullable', 'integer', 'min:1', 'max:8'],
             'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'customer_name.required' => 'Nama pemesan wajib diisi.',
+            'customer_name.min' => 'Nama pemesan minimal 3 karakter.',
+            'customer_phone.required' => 'Nomor WhatsApp wajib diisi.',
+            'customer_phone.regex' => 'Nomor WhatsApp harus berformat nomor Indonesia yang valid (diawali 08, 10–14 digit angka).',
         ]);
 
-        $startTime = Carbon::createFromFormat('H:i', $validated['start_time']);
-        $endTime = Carbon::createFromFormat('H:i', $validated['end_time']);
+        $startTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['start_time'], 'Asia/Jakarta');
+        $endTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['end_time'], 'Asia/Jakarta');
 
         if ($endTime->lessThanOrEqualTo($startTime)) {
             return back()->withErrors(['time_range' => 'Jam selesai harus lebih besar dari jam mulai.'])->withInput();
         }
 
+        $minOpen = Carbon::parse($validated['reservation_date'] . ' 08:00', 'Asia/Jakarta');
+        $maxClose = Carbon::parse($validated['reservation_date'] . ' 23:00', 'Asia/Jakarta');
+        if ($startTime->lt($minOpen) || $endTime->gt($maxClose)) {
+            return back()->withErrors(['time_range' => 'Jam bermain harus berada dalam jam operasional 08:00 - 23:00 WIB.'])->withInput();
+        }
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        if ($validated['reservation_date'] === $nowWib->toDateString() && $startTime->lt($nowWib->copy()->startOfMinute())) {
+            return back()->withErrors(['start_time' => 'Jam mulai (' . $startTime->format('H:i') . ' WIB) sudah terlewat dari waktu sekarang (' . $nowWib->format('H:i') . ' WIB).'])->withInput();
+        }
+
+        $totalMinutes = $startTime->diffInMinutes($endTime);
+        if ($totalMinutes < 30) {
+            return back()->withErrors(['time_range' => 'Durasi bermain minimal 30 menit.'])->withInput();
+        }
+
         $field = Field::findOrFail($validated['field_id']);
+        $repeatWeeks = max(1, min(8, (int) ($validated['repeat_weeks'] ?? 1)));
+        $baseDate = Carbon::parse($validated['reservation_date'], 'Asia/Jakarta');
 
-        // Check for conflicting reservations that are already approved
-        $conflict = Reservation::where('field_id', $field->id)
-            ->whereDate('reservation_date', $validated['reservation_date'])
-            ->whereIn('status', ['paid', 'lunas', 'confirmed', 'dp'])
-            ->where(function ($q) use ($startTime, $endTime) {
-                $q->whereBetween('start_time', [$startTime->format('H:i:s'), $endTime->format('H:i:s')])
-                    ->orWhereBetween('end_time', [$startTime->format('H:i:s'), $endTime->format('H:i:s')])
-                    ->orWhere(function ($q2) use ($startTime, $endTime) {
-                        $q2->where('start_time', '<=', $startTime->format('H:i:s'))
-                            ->where('end_time', '>=', $endTime->format('H:i:s'));
-                    });
-            })
-            ->exists();
+        // Check for conflicting reservations across all requested weeks (minute-precision, non-cancelled)
+        for ($w = 0; $w < $repeatWeeks; $w++) {
+            $targetDateStr = $baseDate->copy()->addWeeks($w)->toDateString();
+            $conflict = Reservation::where('field_id', $field->id)
+                ->whereDate('reservation_date', $targetDateStr)
+                ->where('status', '!=', 'cancelled')
+                ->where('start_time', '<', $endTime->format('H:i:s'))
+                ->where('end_time', '>', $startTime->format('H:i:s'))
+                ->orderBy('start_time', 'asc')
+                ->first();
 
-        if ($conflict) {
-            return back()->withErrors(['time_conflict' => 'Slot waktu tersebut sudah dipesan. Silakan pilih jam lain.'])->withInput();
+            if ($conflict) {
+                $cStart = Carbon::parse($conflict->start_time)->format('H:i');
+                $cEnd = Carbon::parse($conflict->end_time)->format('H:i');
+                return back()->withErrors([
+                    'time_conflict' => "Jadwal bentrok pada tanggal {$targetDateStr} dengan pesanan yang sudah ada pada pukul {$cStart} - {$cEnd} WIB.",
+                ])->withInput();
+            }
         }
 
         // Find or create customer account
@@ -525,47 +667,63 @@ class AdminController extends Controller
             ]);
         }
 
-        // Calculate duration and price
-        $durationHours = max(1, (int) round($startTime->diffInMinutes($endTime) / 60));
-        $totalPrice = $durationHours * $field->price_per_hour;
+        $durationHours = round($totalMinutes / 60, 2);
+        $firstReservation = null;
 
-        $bookingCode = 'WLK-' . date('ymd') . '-' . strtoupper(Str::random(4));
+        for ($w = 0; $w < $repeatWeeks; $w++) {
+            $targetDateStr = $baseDate->copy()->addWeeks($w)->toDateString();
+            $totalPrice = $field->calculateDynamicPrice($targetDateStr, $startTime->format('H:i:s'), $endTime->format('H:i:s'));
+            $prefix = $repeatWeeks > 1 ? 'MBR-' : 'WLK-';
+            $bookingCode = $prefix . date('ymd') . '-' . strtoupper(Str::random(4));
 
-        $reservation = Reservation::create([
-            'user_id' => $customerUser->id,
-            'field_id' => $field->id,
-            'reservation_date' => $validated['reservation_date'],
-            'start_time' => $startTime->format('H:i:s'),
-            'end_time' => $endTime->format('H:i:s'),
-            'duration_hours' => $durationHours,
-            'total_price' => $totalPrice,
-            'status' => $validated['payment_status'] === 'paid' ? 'confirmed' : 'pending',
-            'booking_code' => $bookingCode,
-            'customer_name' => $validated['customer_name'],
-            'customer_phone' => $validated['customer_phone'],
-            'notes' => $validated['notes'],
-        ]);
+            $reservation = Reservation::create([
+                'user_id' => $customerUser->id,
+                'field_id' => $field->id,
+                'reservation_date' => $targetDateStr,
+                'start_time' => $startTime->format('H:i:s'),
+                'end_time' => $endTime->format('H:i:s'),
+                'duration_hours' => $durationHours,
+                'total_price' => $totalPrice,
+                'status' => $validated['payment_status'] === 'paid' ? 'confirmed' : 'pending',
+                'booking_code' => $bookingCode,
+                'customer_name' => $validated['customer_name'],
+                'customer_phone' => $validated['customer_phone'],
+                'notes' => $repeatWeeks > 1
+                    ? trim(($validated['notes'] ?? '') . " [Member Rutin Minggu " . ($w + 1) . "/{$repeatWeeks}]")
+                    : ($validated['notes'] ?? null),
+            ]);
 
-        $transaction = Transaction::create([
-            'user_id' => $customerUser->id,
-            'reservation_id' => $reservation->id,
-            'transaction_code' => 'TRX-' . strtoupper(Str::random(8)),
-            'amount' => $totalPrice,
-            'payment_method' => $validated['payment_method'],
-            'status' => $validated['payment_status'] === 'paid' ? 'paid' : 'pending',
-            'payment_date' => $validated['payment_status'] === 'paid' ? now() : null,
-            'description' => 'Booking manual kasir (walk-in) untuk ' . $field->name . ' - ' . $validated['customer_name'],
-        ]);
+            if (! $firstReservation) {
+                $firstReservation = $reservation;
+            }
 
-        ActivityLog::log(
-            $admin,
-            'create',
-            'Reservation',
-            $reservation->id,
-            "Created manual walk-in reservation {$bookingCode} for {$validated['customer_name']}"
-        );
+            Transaction::create([
+                'user_id' => $customerUser->id,
+                'reservation_id' => $reservation->id,
+                'transaction_code' => 'TRX-' . strtoupper(Str::random(8)),
+                'amount' => $totalPrice,
+                'payment_method' => $validated['payment_method'],
+                'status' => $validated['payment_status'] === 'paid' ? 'paid' : 'pending',
+                'payment_date' => $validated['payment_status'] === 'paid' ? now() : null,
+                'description' => ($repeatWeeks > 1 ? "Booking member rutin ({$repeatWeeks} minggu) " : 'Booking manual kasir (walk-in) ') . "untuk {$field->name} - {$validated['customer_name']}",
+            ]);
 
-        return redirect()->route('reservations.ticket', $reservation->id)->with([
+            ActivityLog::log(
+                $admin,
+                'create',
+                'Reservation',
+                $reservation->id,
+                "Created manual reservation {$bookingCode} for {$validated['customer_name']}"
+            );
+        }
+
+        if ($repeatWeeks > 1) {
+            return redirect()->route('admin.dashboard')->with([
+                'success' => "Booking Member Rutin ({$repeatWeeks} minggu berturut-turut) atas nama {$validated['customer_name']} berhasil dibuat!",
+            ]);
+        }
+
+        return redirect()->route('reservations.ticket', $firstReservation->id)->with([
             'success' => "Booking manual atas nama {$validated['customer_name']} berhasil dibuat! Tiket/struk siap dicetak.",
         ]);
     }
@@ -586,7 +744,7 @@ class AdminController extends Controller
             'field_id' => ['required', 'exists:fields,id'],
             'reservation_date' => ['required', 'date'],
             'start_time' => ['required', 'string'],
-            'duration_hours' => ['required', 'integer', 'min:1', 'max:12'],
+            'duration_hours' => ['required', 'numeric', 'min:0.5', 'max:12'],
             'status' => ['required', 'in:pending,confirmed,cancelled'],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
@@ -601,20 +759,20 @@ class AdminController extends Controller
 
         $field = Field::findOrFail($validated['field_id']);
         
-        // Parse waktu & hitung jam selesai
+        // Parse waktu & hitung jam selesai (presisi menit)
         $startCarbon = Carbon::parse($validated['start_time']);
         $startTimeStr = $startCarbon->format('H:i:s');
-        $durationHours = (int) $validated['duration_hours'];
-        $endCarbon = $startCarbon->copy()->addHours($durationHours);
+        $durationHours = (float) $validated['duration_hours'];
+        $endCarbon = $startCarbon->copy()->addMinutes((int) round($durationHours * 60));
         $endTimeStr = $endCarbon->format('H:i:s');
 
         // VALIDASI ANTI-BENTROK:
-        // Cek apakah lapangan dan jam tujuan bentrok dengan pesanan lain yang berstatus Lunas (confirmed / paid)
+        // Cek apakah lapangan dan jam tujuan bentrok dengan pesanan aktif lain (mengabaikan ID reservasi ini)
         if ($validated['status'] !== 'cancelled') {
             $clash = Reservation::where('id', '!=', $reservation->id)
                 ->where('field_id', $field->id)
                 ->whereDate('reservation_date', $validated['reservation_date'])
-                ->whereIn('status', ['confirmed', 'paid'])
+                ->where('status', '!=', 'cancelled')
                 ->where(function ($query) use ($startTimeStr, $endTimeStr) {
                     $query->where('start_time', '<', $endTimeStr)
                           ->where('end_time', '>', $startTimeStr);
@@ -629,8 +787,8 @@ class AdminController extends Controller
             }
         }
 
-        // Hitung ulang total tagihan otomatis berdasarkan tarif per jam lapangan dan durasi terbaru
-        $newTotalPrice = (float) ($field->price_per_hour * $durationHours);
+        // Hitung ulang total tagihan otomatis berdasarkan tarif per jam dinamis (peak/weekend) dan durasi terbaru
+        $newTotalPrice = $field->calculateDynamicPrice($validated['reservation_date'], $startTimeStr, $endTimeStr);
 
         $oldDate = Carbon::parse($reservation->reservation_date)->format('Y-m-d');
         $oldField = $reservation->field?->name ?? 'Lapangan';
@@ -648,7 +806,7 @@ class AdminController extends Controller
         $reservation->duration_hours = $durationHours;
         $reservation->total_price = $newTotalPrice;
         $reservation->status = $validated['status'];
-        $reservation->notes = $validated['notes'];
+        $reservation->notes = $validated['notes'] ?? null;
 
         if ($validated['status'] === 'confirmed') {
             $reservation->amount_paid = $newTotalPrice;
@@ -687,5 +845,513 @@ class AdminController extends Controller
         );
 
         return back()->with('success', "Berhasil mengubah jadwal / data pesanan {$reservation->code}! Jadwal kini dipindahkan ke {$field->name} ({$validated['reservation_date']} {$startCarbon->format('H:i')} - {$endCarbon->format('H:i')} WIB) dengan total tagihan Rp " . number_format($newTotalPrice, 0, ',', '.') . ".");
+    }
+
+    /**
+     * Build styled 2-sheet Spreadsheet workbook for selected month & year.
+     */
+    public function buildExportWorkbook(int $selectedYear, int $selectedMonth, string $selectedMonthName): Spreadsheet
+    {
+        $monthReservations = Reservation::with(['field', 'user', 'transaction'])
+            ->whereYear('reservation_date', $selectedYear)
+            ->whereMonth('reservation_date', $selectedMonth)
+            ->orderBy('reservation_date', 'asc')
+            ->orderBy('start_time', 'asc')
+            ->get();
+
+        $fields = Field::orderBy('id', 'asc')->get();
+
+        // Metrik resmi pendapatan (hanya transaksi Lunas: confirmed/paid/lunas)
+        $paidStatuses = ['confirmed', 'paid', 'lunas'];
+        $indoMonthsFull = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $nowJakarta = Carbon::now('Asia/Jakarta');
+        $todayLabel = $nowJakarta->day . ' ' . $indoMonthsFull[$nowJakarta->month] . ' ' . $nowJakarta->year;
+
+        $todayPaidQuery = Reservation::whereDate('reservation_date', $nowJakarta->toDateString())
+            ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(status)'), $paidStatuses);
+        $todayPaidSessions = (clone $todayPaidQuery)->count();
+        $todayPaidHours = (float) (clone $todayPaidQuery)->sum('duration_hours');
+        $todayPaidRevenue = (float) (clone $todayPaidQuery)->sum('total_price');
+
+        $monthPaidCollection = $monthReservations->filter(function ($r) use ($paidStatuses) {
+            return in_array(strtolower($r->status), $paidStatuses);
+        });
+        $monthPaidSessions = $monthPaidCollection->count();
+        $monthPaidHours = (float) $monthPaidCollection->sum('duration_hours');
+        $monthPaidRevenue = (float) $monthPaidCollection->sum('total_price');
+
+        $yearPaidQuery = Reservation::whereYear('reservation_date', $selectedYear)
+            ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(status)'), $paidStatuses);
+        $yearPaidSessions = (clone $yearPaidQuery)->count();
+        $yearPaidHours = (float) (clone $yearPaidQuery)->sum('duration_hours');
+        $yearPaidRevenue = (float) (clone $yearPaidQuery)->sum('total_price');
+
+        $resolveCustomerName = function ($reservation) {
+            $name = trim($reservation->customer_name ?? '');
+            if (! empty($name) && strcasecmp($name, 'admin') !== 0) {
+                return ucwords(strtolower($name));
+            }
+            if ($reservation->user && ! $reservation->user->isAdmin() && strcasecmp($reservation->user->name, 'admin') !== 0) {
+                return ucwords(strtolower(trim($reservation->user->name)));
+            }
+            return 'Pelanggan Tamu';
+        };
+
+        $spreadsheet = new Spreadsheet();
+        $rupiahFormat = '"Rp "#,##0';
+
+        // =========================================================================
+        // SHEET 1: Rekap_Reservasi
+        // =========================================================================
+        $sheet1 = $spreadsheet->getActiveSheet();
+        $sheet1->setTitle('Rekap_Reservasi');
+
+        // Baris 1 & 2: Judul & Subjudul Laporan
+        $sheet1->setCellValue('A1', 'LAPORAN REKAP RESERVASI & OMZET — SM SPORT CENTER');
+        $sheet1->mergeCells('A1:K1');
+        $sheet1->getStyle('A1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1E3A2F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet1->getRowDimension(1)->setRowHeight(24);
+
+        $sheet1->setCellValue('A2', "Periode: {$selectedMonthName} {$selectedYear} • SM Sport Center Jati Padang, Pasar Minggu");
+        $sheet1->mergeCells('A2:K2');
+        $sheet1->getStyle('A2')->applyFromArray([
+            'font' => ['italic' => true, 'size' => 10, 'color' => ['rgb' => '475569']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet1->getRowDimension(2)->setRowHeight(18);
+
+        // Baris 4: Header Tabel
+        $headers1 = [
+            'A4' => 'Kode Booking',
+            'B4' => 'Tanggal Main',
+            'C4' => 'Nama Pemesan',
+            'D4' => 'No. WhatsApp',
+            'E4' => 'Lapangan',
+            'F4' => 'Kategori',
+            'G4' => 'Jam Main',
+            'H4' => 'Durasi (Jam)',
+            'I4' => 'Tarif/Jam',
+            'J4' => 'Total Tagihan',
+            'K4' => 'Status Bayar',
+        ];
+        foreach ($headers1 as $cell => $text) {
+            $sheet1->setCellValue($cell, $text);
+        }
+        $sheet1->getStyle('A4:K4')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E3A2F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+        ]);
+        $sheet1->getRowDimension(4)->setRowHeight(26);
+        $sheet1->freezePane('A5');
+
+        $row = 5;
+        $totalPaidDuration = 0;
+        $totalPaidRevenue = 0.0;
+
+        foreach ($monthReservations as $r) {
+            $cName = $resolveCustomerName($r);
+            $cPhone = trim($r->customer_phone ?? '');
+            if (empty($cPhone) || $cPhone === '-') {
+                $cPhone = ($r->user && ! $r->user->isAdmin()) ? ($r->user->phone ?? '-') : '-';
+            }
+            $sTime = is_object($r->start_time) ? $r->start_time->format('H:i') : substr($r->start_time, 0, 5);
+            $eTime = is_object($r->end_time) ? $r->end_time->format('H:i') : substr($r->end_time, 0, 5);
+            $dur = (float) ($r->duration_hours ?: 1);
+            $rate = (float) ($r->field?->price_per_hour ?? 0);
+            $total = (float) $r->total_price;
+            $statusRaw = strtolower($r->status);
+            $isPaid = in_array($statusRaw, ['confirmed', 'paid', 'lunas']);
+            $statusLabel = $isPaid ? 'Lunas' : ($statusRaw === 'cancelled' ? 'Batal' : 'Menunggu Bayar');
+
+            if ($isPaid) {
+                $totalPaidDuration += $dur;
+                $totalPaidRevenue += $total;
+            }
+
+            $sheet1->setCellValue("A{$row}", $r->code);
+            $sheet1->setCellValue("B{$row}", Carbon::parse($r->reservation_date)->format('d/m/Y'));
+            $sheet1->setCellValue("C{$row}", $cName);
+            $sheet1->setCellValueExplicit("D{$row}", $cPhone, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet1->setCellValue("E{$row}", $r->field?->name ?? '-');
+            $sheet1->setCellValue("F{$row}", ucfirst($r->field?->type ?? '-'));
+            $sheet1->setCellValue("G{$row}", "{$sTime} - {$eTime} WIB");
+            $sheet1->setCellValue("H{$row}", $dur);
+            $sheet1->setCellValue("I{$row}", $rate);
+            $sheet1->setCellValue("J{$row}", $total);
+            $sheet1->setCellValue("K{$row}", $statusLabel);
+
+            $sheet1->getRowDimension($row)->setRowHeight(20);
+            $row++;
+        }
+
+        $lastDataRow1 = max(5, $row - 1);
+        if ($monthReservations->isNotEmpty()) {
+            $sheet1->getStyle("A5:K{$lastDataRow1}")->applyFromArray([
+                'borders' => [
+                    'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+                ],
+                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            foreach (['A', 'B', 'D', 'F', 'G', 'H', 'K'] as $centerCol) {
+                $sheet1->getStyle("{$centerCol}5:{$centerCol}{$lastDataRow1}")
+                    ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            }
+            foreach (['C', 'E'] as $leftCol) {
+                $sheet1->getStyle("{$leftCol}5:{$leftCol}{$lastDataRow1}")
+                    ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            }
+            foreach (['I', 'J'] as $rightCol) {
+                $sheet1->getStyle("{$rightCol}5:{$rightCol}{$lastDataRow1}")
+                    ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+                $sheet1->getStyle("{$rightCol}5:{$rightCol}{$lastDataRow1}")
+                    ->getNumberFormat()->setFormatCode($rupiahFormat);
+            }
+        }
+
+        // Baris TOTAL KESELURUHAN Sheet 1 (Status Bayar dikosongkan)
+        $totalRow1 = $row;
+        $sheet1->setCellValue("A{$totalRow1}", 'TOTAL KESELURUHAN');
+        $sheet1->mergeCells("A{$totalRow1}:G{$totalRow1}");
+        $sheet1->setCellValue("H{$totalRow1}", $totalPaidDuration);
+        $sheet1->setCellValue("I{$totalRow1}", '');
+        $sheet1->setCellValue("J{$totalRow1}", $totalPaidRevenue);
+        $sheet1->setCellValue("K{$totalRow1}", '');
+
+        $sheet1->getStyle("A{$totalRow1}:K{$totalRow1}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => '1E3A2F'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'DCECE4']],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => [
+                'top' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '1E3A2F']],
+                'bottom' => ['borderStyle' => Border::BORDER_DOUBLE, 'color' => ['rgb' => '1E3A2F']],
+                'left' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+                'right' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+                'vertical' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+        ]);
+        $sheet1->getStyle("A{$totalRow1}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $sheet1->getStyle("H{$totalRow1}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet1->getStyle("J{$totalRow1}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet1->getStyle("J{$totalRow1}")->getNumberFormat()->setFormatCode($rupiahFormat);
+        $sheet1->getRowDimension($totalRow1)->setRowHeight(24);
+
+        // Ringkasan 3 baris: Pendapatan Hari Ini, Bulan Ini, Tahun Ini (Lunas)
+        $summaryStart1 = $totalRow1 + 2;
+        $sheet1->setCellValue("A{$summaryStart1}", 'RINGKASAN PENDAPATAN LUNAS (HARI INI, BULAN INI, TAHUN INI)');
+        $sheet1->mergeCells("A{$summaryStart1}:G{$summaryStart1}");
+        $sheet1->setCellValue("H{$summaryStart1}", 'Jumlah Sesi');
+        $sheet1->setCellValue("I{$summaryStart1}", 'Total Jam');
+        $sheet1->setCellValue("J{$summaryStart1}", 'Total Pendapatan');
+        $sheet1->setCellValue("K{$summaryStart1}", 'Periode');
+        $sheet1->getStyle("A{$summaryStart1}:K{$summaryStart1}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1B4332']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+        ]);
+        $sheet1->getStyle("A{$summaryStart1}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $sheet1->getRowDimension($summaryStart1)->setRowHeight(24);
+
+        $summaryRowsData = [
+            ['Pendapatan Hari Ini', $todayPaidSessions, $todayPaidHours, $todayPaidRevenue, $todayLabel],
+            ['Pendapatan Bulan Ini', $monthPaidSessions, $monthPaidHours, $monthPaidRevenue, "{$selectedMonthName} {$selectedYear}"],
+            ['Pendapatan Tahun Ini', $yearPaidSessions, $yearPaidHours, $yearPaidRevenue, "Tahun {$selectedYear}"],
+        ];
+        foreach ($summaryRowsData as $idx => $sData) {
+            $rNum = $summaryStart1 + 1 + $idx;
+            $sheet1->setCellValue("A{$rNum}", $sData[0]);
+            $sheet1->mergeCells("A{$rNum}:G{$rNum}");
+            $sheet1->setCellValue("H{$rNum}", $sData[1]);
+            $sheet1->setCellValue("I{$rNum}", $sData[2]);
+            $sheet1->setCellValue("J{$rNum}", $sData[3]);
+            $sheet1->setCellValue("K{$rNum}", $sData[4]);
+
+            $sheet1->getStyle("A{$rNum}:K{$rNum}")->applyFromArray([
+                'borders' => [
+                    'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+                ],
+                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet1->getStyle("A{$rNum}")->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => '1E293B']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT],
+            ]);
+            $sheet1->getStyle("H{$rNum}:I{$rNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet1->getStyle("J{$rNum}")->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => '1B4332']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+            ]);
+            $sheet1->getStyle("J{$rNum}")->getNumberFormat()->setFormatCode($rupiahFormat);
+            $sheet1->getStyle("K{$rNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet1->getRowDimension($rNum)->setRowHeight(21);
+        }
+
+        // Auto-size + Extra Padding (+4 karakter)
+        foreach (range('A', 'K') as $col) {
+            $sheet1->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet1->calculateColumnWidths();
+        foreach (range('A', 'K') as $col) {
+            $dim = $sheet1->getColumnDimension($col);
+            $w = $dim->getWidth();
+            $dim->setAutoSize(false);
+            $dim->setWidth(max(12, $w + 4));
+        }
+
+        // =========================================================================
+        // SHEET 2: Ringkasan_Omzet
+        // =========================================================================
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Ringkasan_Omzet');
+
+        $sheet2->setCellValue('A1', 'LAPORAN REKAP RESERVASI & OMZET — SM SPORT CENTER');
+        $sheet2->mergeCells('A1:E1');
+        $sheet2->getStyle('A1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '1E3A2F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet2->getRowDimension(1)->setRowHeight(24);
+
+        $sheet2->setCellValue('A2', "Ringkasan Omzet Keseluruhan & per Lapangan • Periode: {$selectedMonthName} {$selectedYear}");
+        $sheet2->mergeCells('A2:E2');
+        $sheet2->getStyle('A2')->applyFromArray([
+            'font' => ['italic' => true, 'size' => 10, 'color' => ['rgb' => '475569']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet2->getRowDimension(2)->setRowHeight(18);
+
+        // Tabel 1 di Sheet 2: Ringkasan Pendapatan (Hari Ini, Bulan Ini, Tahun Ini)
+        $summaryHeaders2 = [
+            'A4' => 'Ringkasan Pendapatan (Lunas)',
+            'B4' => 'Periode / Tanggal',
+            'C4' => 'Jumlah Sesi Lunas',
+            'D4' => 'Total Jam Terpakai',
+            'E4' => 'Total Pendapatan Lunas',
+        ];
+        foreach ($summaryHeaders2 as $cell => $text) {
+            $sheet2->setCellValue($cell, $text);
+        }
+        $sheet2->getStyle('A4:E4')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1B4332']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+        ]);
+        $sheet2->getRowDimension(4)->setRowHeight(26);
+
+        $periodRows2 = [
+            ['Pendapatan Hari Ini', $todayLabel, $todayPaidSessions, $todayPaidHours, $todayPaidRevenue],
+            ['Pendapatan Bulan Ini', "{$selectedMonthName} {$selectedYear}", $monthPaidSessions, $monthPaidHours, $monthPaidRevenue],
+            ['Pendapatan Tahun Ini', "Tahun {$selectedYear}", $yearPaidSessions, $yearPaidHours, $yearPaidRevenue],
+        ];
+        foreach ($periodRows2 as $idx => $pData) {
+            $rNum = 5 + $idx;
+            $sheet2->setCellValue("A{$rNum}", $pData[0]);
+            $sheet2->setCellValue("B{$rNum}", $pData[1]);
+            $sheet2->setCellValue("C{$rNum}", $pData[2]);
+            $sheet2->setCellValue("D{$rNum}", $pData[3]);
+            $sheet2->setCellValue("E{$rNum}", $pData[4]);
+            $sheet2->getRowDimension($rNum)->setRowHeight(21);
+        }
+        $sheet2->getStyle('A5:E7')->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet2->getStyle('A5:A7')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => '1E293B']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT],
+        ]);
+        $sheet2->getStyle('B5:B7')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $sheet2->getStyle('C5:D7')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet2->getStyle('E5:E7')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => '1B4332']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_RIGHT],
+        ]);
+        $sheet2->getStyle('E5:E7')->getNumberFormat()->setFormatCode($rupiahFormat);
+
+        // Tabel 2 di Sheet 2: Ringkasan Omzet per Lapangan (mulai baris 9)
+        $headers2 = [
+            'A9' => 'Lapangan',
+            'B9' => 'Kategori',
+            'C9' => 'Jumlah Sesi Lunas',
+            'D9' => 'Total Jam Terpakai',
+            'E9' => 'Total Pendapatan Lunas',
+        ];
+        foreach ($headers2 as $cell => $text) {
+            $sheet2->setCellValue($cell, $text);
+        }
+        $sheet2->getStyle('A9:E9')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E3A2F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+        ]);
+        $sheet2->getRowDimension(9)->setRowHeight(26);
+
+        $row2 = 10;
+        $sumSessions = 0;
+        $sumHours = 0;
+        $sumRevenue = 0.0;
+
+        foreach ($fields as $field) {
+            $paidForField = $monthReservations->filter(function ($r) use ($field) {
+                return $r->field_id == $field->id && in_array(strtolower($r->status), ['confirmed', 'paid', 'lunas']);
+            });
+
+            $sessions = $paidForField->count();
+            $hours = (float) $paidForField->sum('duration_hours');
+            $revenue = (float) $paidForField->sum('total_price');
+
+            $sumSessions += $sessions;
+            $sumHours += $hours;
+            $sumRevenue += $revenue;
+
+            $sheet2->setCellValue("A{$row2}", $field->name);
+            $sheet2->setCellValue("B{$row2}", ucfirst($field->type));
+            $sheet2->setCellValue("C{$row2}", $sessions);
+            $sheet2->setCellValue("D{$row2}", $hours);
+            $sheet2->setCellValue("E{$row2}", $revenue);
+            $sheet2->getRowDimension($row2)->setRowHeight(20);
+            $row2++;
+        }
+
+        $lastDataRow2 = max(10, $row2 - 1);
+        $sheet2->getStyle("A10:E{$lastDataRow2}")->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet2->getStyle("A10:A{$lastDataRow2}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        foreach (['B', 'C', 'D'] as $centerCol) {
+            $sheet2->getStyle("{$centerCol}10:{$centerCol}{$lastDataRow2}")
+                ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        }
+        $sheet2->getStyle("E10:E{$lastDataRow2}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet2->getStyle("E10:E{$lastDataRow2}")->getNumberFormat()->setFormatCode($rupiahFormat);
+
+        // Baris TOTAL KESELURUHAN Sheet 2
+        $totalRow2 = $row2;
+        $sheet2->setCellValue("A{$totalRow2}", 'TOTAL KESELURUHAN');
+        $sheet2->mergeCells("A{$totalRow2}:B{$totalRow2}");
+        $sheet2->setCellValue("C{$totalRow2}", $sumSessions);
+        $sheet2->setCellValue("D{$totalRow2}", $sumHours);
+        $sheet2->setCellValue("E{$totalRow2}", $sumRevenue);
+
+        $sheet2->getStyle("A{$totalRow2}:E{$totalRow2}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => '1E3A2F'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'DCECE4']],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => [
+                'top' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '1E3A2F']],
+                'bottom' => ['borderStyle' => Border::BORDER_DOUBLE, 'color' => ['rgb' => '1E3A2F']],
+                'left' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+                'right' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+                'vertical' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']],
+            ],
+        ]);
+        $sheet2->getStyle("A{$totalRow2}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        $sheet2->getStyle("C{$totalRow2}:D{$totalRow2}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet2->getStyle("E{$totalRow2}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet2->getStyle("E{$totalRow2}")->getNumberFormat()->setFormatCode($rupiahFormat);
+        $sheet2->getRowDimension($totalRow2)->setRowHeight(24);
+
+        foreach (range('A', 'E') as $col) {
+            $sheet2->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet2->calculateColumnWidths();
+        foreach (range('A', 'E') as $col) {
+            $dim = $sheet2->getColumnDimension($col);
+            $w = $dim->getWidth();
+            $dim->setAutoSize(false);
+            $dim->setWidth(max(16, $w + 4));
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return $spreadsheet;
+    }
+
+    /**
+     * Download styled 2-sheet Excel report (.xlsx) for selected period
+     */
+    public function exportExcel(Request $request)
+    {
+        $user = auth()->user();
+        if (! $user || ! $user->isAdmin()) {
+            abort(403, 'Hanya admin yang dapat mengunduh laporan.');
+        }
+
+        $indoMonthsFull = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $scheduleDateParam = $request->query('schedule_date');
+        $parsedDate = ($scheduleDateParam && preg_match('/^\d{4}-\d{2}-\d{2}$/', $scheduleDateParam))
+            ? Carbon::parse($scheduleDateParam, 'Asia/Jakarta')
+            : Carbon::now('Asia/Jakarta');
+
+        $selectedYear = (int) $parsedDate->year;
+        $selectedMonth = (int) $parsedDate->month;
+        $selectedMonthName = $indoMonthsFull[$selectedMonth];
+
+        $spreadsheet = $this->buildExportWorkbook($selectedYear, $selectedMonth, $selectedMonthName);
+        $fileName = "Laporan_SM_Sport_{$selectedMonthName}_{$selectedYear}.xlsx";
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    /**
+     * Update centralized venue settings & dynamic pricing rules
+     */
+    public function updateSettings(Request $request)
+    {
+        $user = auth()->user();
+        if (! $user || ! $user->isAdmin()) {
+            abort(403, 'Unauthorized');
+        }
+
+        $validated = $request->validate([
+            'venue_name' => ['required', 'string', 'max:100'],
+            'venue_address' => ['required', 'string', 'max:255'],
+            'venue_short_address' => ['required', 'string', 'max:150'],
+            'venue_hours' => ['required', 'string', 'max:50'],
+            'admin_whatsapp' => ['required', 'string', 'regex:/^628[0-9]{8,12}$/'],
+            'admin_whatsapp_display' => ['required', 'string', 'max:25'],
+            'maps_url' => ['required', 'url', 'max:500'],
+            'payment_expiry_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
+            'peak_hour_start' => ['required', 'integer', 'min:8', 'max:22'],
+            'futsal_peak_surcharge' => ['required', 'integer', 'min:0'],
+            'badminton_peak_surcharge' => ['required', 'integer', 'min:0'],
+            'weekend_surcharge' => ['required', 'integer', 'min:0'],
+        ], [
+            'admin_whatsapp.regex' => 'Nomor WhatsApp Admin harus diawali 628 (format internasional tanpa +).',
+        ]);
+
+        foreach ($validated as $key => $value) {
+            Setting::setValue($key, $value);
+        }
+
+        ActivityLog::log($user, 'update', 'Setting', 0, 'Updated venue settings and pricing rules');
+
+        return back()->with('success', 'Pengaturan venue, batas waktu pembayaran, dan tarif jam malam/weekend berhasil disimpan!');
     }
 }

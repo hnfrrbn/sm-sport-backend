@@ -83,9 +83,20 @@
                                         @enderror
                                     </div>
 
+                                    <div class="col-12">
+                                        <div class="p-2.5 rounded-3 bg-white border">
+                                            <div class="small fw-bold text-dark mb-1.5">
+                                                <i class="bi bi-calendar-x text-danger me-1"></i> Jadwal Sudah Terisi pada Tanggal &amp; Lapangan Ini:
+                                            </div>
+                                            <div id="manualBookedTimeline" class="d-flex flex-wrap gap-1.5 align-items-center">
+                                                <span class="text-muted small">Memeriksa jadwal...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="col-md-6">
-                                        <label for="start_time" class="form-label text-dark small fw-semibold">Jam Mulai *</label>
-                                        <input type="time" name="start_time" id="start_time" class="form-control @error('start_time') is-invalid @enderror" value="{{ old('start_time', request('start_time', '09:00')) }}" required>
+                                        <label for="start_time" class="form-label text-dark small fw-semibold">Jam Mulai (Bebas Menit) *</label>
+                                        <input type="time" name="start_time" id="start_time" step="60" min="08:00" max="22:30" class="form-control @error('start_time') is-invalid @enderror" value="{{ old('start_time', request('start_time', '09:00')) }}" required>
                                         @error('start_time')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
@@ -93,10 +104,21 @@
 
                                     <div class="col-md-6">
                                         <label for="end_time" class="form-label text-dark small fw-semibold">Jam Selesai *</label>
-                                        <input type="time" name="end_time" id="end_time" class="form-control @error('end_time') is-invalid @enderror" value="{{ old('end_time', request('end_time', '10:00')) }}" required>
+                                        <input type="time" name="end_time" id="end_time" step="60" min="08:30" max="23:00" class="form-control @error('end_time') is-invalid @enderror" value="{{ old('end_time', request('end_time', '10:00')) }}" required>
                                         @error('end_time')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
+                                    </div>
+
+                                    <div class="col-12">
+                                        <span class="small fw-semibold text-dark d-block mb-1">Durasi Cepat:</span>
+                                        <div class="d-flex flex-wrap gap-1.5">
+                                            <button type="button" class="btn btn-sm btn-outline-success manual-dur-pill" data-mins="60">1 Jam</button>
+                                            <button type="button" class="btn btn-sm btn-outline-success manual-dur-pill" data-mins="90">1.5 Jam</button>
+                                            <button type="button" class="btn btn-sm btn-outline-success manual-dur-pill" data-mins="120">2 Jam</button>
+                                            <button type="button" class="btn btn-sm btn-outline-success manual-dur-pill" data-mins="150">2.5 Jam</button>
+                                            <button type="button" class="btn btn-sm btn-outline-success manual-dur-pill" data-mins="180">3 Jam</button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -124,7 +146,17 @@
                                         </select>
                                     </div>
 
-                                    <div class="col-12">
+                                    <div class="col-md-6">
+                                        <label for="repeat_weeks" class="form-label text-dark small fw-semibold">Tipe Jadwal (Sekali / Member Rutin)</label>
+                                        <select name="repeat_weeks" id="repeat_weeks" class="form-select">
+                                            <option value="1" selected>Sekali Main (Walk-in Biasa)</option>
+                                            <option value="2">Member Rutin: 2 Minggu Berturut-turut</option>
+                                            <option value="4">Member Rutin: 4 Minggu (1 Bulan)</option>
+                                            <option value="8">Member Rutin: 8 Minggu (2 Bulan)</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6">
                                         <label for="notes" class="form-label text-dark small fw-semibold">Catatan Kasir (Opsional)</label>
                                         <input type="text" name="notes" id="notes" class="form-control" placeholder="Contoh: Sewa rompi 1 set, DP 50%, dll.">
                                     </div>
@@ -193,6 +225,8 @@
     const durasiText = document.getElementById('durasiText');
     const totalHargaText = document.getElementById('totalHargaText');
     const scheduleSlots = document.getElementById('scheduleSlots');
+    const manualBookedTimeline = document.getElementById('manualBookedTimeline');
+    const durPills = document.querySelectorAll('.manual-dur-pill');
 
     const formatRupiah = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
 
@@ -211,10 +245,24 @@
         const startMin = parseInt(start.split(':')[0], 10) * 60 + parseInt(start.split(':')[1], 10);
         const endMin = parseInt(end.split(':')[0], 10) * 60 + parseInt(end.split(':')[1], 10);
         const duration = Math.max(0, (endMin - startMin) / 60);
+        const durLabel = Number.isInteger(duration) ? String(duration) : duration.toFixed(2).replace(/\.?0+$/, '');
 
-        durasiText.textContent = duration.toFixed(0);
-        totalHargaText.textContent = formatRupiah(duration * price);
+        durasiText.textContent = durLabel;
+        totalHargaText.textContent = formatRupiah(Math.round(duration * price));
     }
+
+    durPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            const mins = Number(pill.dataset.mins);
+            if (!startInput.value) return;
+            const [h, m] = startInput.value.split(':').map(Number);
+            const endTotal = Math.min(23 * 60, h * 60 + m + mins);
+            const eh = String(Math.floor(endTotal / 60)).padStart(2, '0');
+            const em = String(endTotal % 60).padStart(2, '0');
+            endInput.value = `${eh}:${em}`;
+            updatePrice();
+        });
+    });
 
     async function loadSlots() {
         const fieldId = fieldSelect.value;
@@ -222,6 +270,7 @@
 
         if (!fieldId || !date) {
             scheduleSlots.innerHTML = '<div class="text-muted small text-center py-4">Pilih lapangan dan tanggal untuk melihat slot jam.</div>';
+            if (manualBookedTimeline) manualBookedTimeline.innerHTML = '<span class="text-muted small">Pilih lapangan & tanggal terlebih dahulu.</span>';
             return;
         }
 
@@ -230,6 +279,17 @@
         try {
             const res = await fetch(`/reservations/schedule?field_id=${fieldId}&date=${date}`);
             const data = await res.json();
+
+            if (manualBookedTimeline) {
+                const intervals = data.booked_intervals || [];
+                if (intervals.length === 0) {
+                    manualBookedTimeline.innerHTML = '<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i> Semua jam tersedia (08:00 - 23:00 WIB)</span>';
+                } else {
+                    manualBookedTimeline.innerHTML = intervals.map(iv =>
+                        `<span class="badge ${iv.status === 'confirmed' ? 'bg-danger-subtle text-danger border-danger-subtle' : 'bg-warning-subtle text-warning-emphasis border-warning-subtle'} border px-2 py-1"><i class="bi bi-lock-fill me-1"></i> ${iv.start} - ${iv.end} WIB • ${iv.status_label}</span>`
+                    ).join('');
+                }
+            }
 
             scheduleSlots.innerHTML = '';
 

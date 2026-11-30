@@ -92,4 +92,59 @@ class Field extends Model
 
         return $query->count() === 0;
     }
+
+    /**
+     * Get hourly rate for a specific date and hour (supports Peak Hour & Weekend surcharge).
+     */
+    public function getHourlyRate(string $dateStr, int $hour): float
+    {
+        $base = (float) $this->price_per_hour;
+        $peakHourStart = (int) Setting::getValue('peak_hour_start', 18);
+        $isFutsal = str_contains(strtolower($this->type ?? ''), 'futsal');
+        $peakSurcharge = $isFutsal
+            ? (float) Setting::getValue('futsal_peak_surcharge', 0)
+            : (float) Setting::getValue('badminton_peak_surcharge', 0);
+
+        $weekendSurcharge = (float) Setting::getValue('weekend_surcharge', 0);
+        $dayOfWeek = \Carbon\Carbon::parse($dateStr, 'Asia/Jakarta')->dayOfWeek;
+        $isWeekend = ($dayOfWeek === 0 || $dayOfWeek === 6);
+
+        $rate = $base;
+        if ($hour >= $peakHourStart && $peakSurcharge > 0) {
+            $rate += $peakSurcharge;
+        }
+        if ($isWeekend && $weekendSurcharge > 0) {
+            $rate += $weekendSurcharge;
+        }
+
+        return $rate;
+    }
+
+    /**
+     * Calculate dynamic total price across exact minutes between start and end time.
+     */
+    public function calculateDynamicPrice(string $dateStr, string $startTimeStr, string $endTimeStr): float
+    {
+        $start = \Carbon\Carbon::parse($dateStr . ' ' . substr($startTimeStr, 0, 8), 'Asia/Jakarta');
+        $end = \Carbon\Carbon::parse($dateStr . ' ' . substr($endTimeStr, 0, 8), 'Asia/Jakarta');
+
+        if ($end->lessThanOrEqualTo($start)) {
+            return (float) $this->price_per_hour;
+        }
+
+        $total = 0.0;
+        $cursor = $start->copy();
+
+        while ($cursor->lt($end)) {
+            $hour = (int) $cursor->format('H');
+            $nextHourBoundary = $cursor->copy()->startOfHour()->addHour();
+            $segmentEnd = $end->lt($nextHourBoundary) ? $end->copy() : $nextHourBoundary;
+            $minutesInBand = $cursor->diffInMinutes($segmentEnd);
+
+            $total += ($minutesInBand / 60) * $this->getHourlyRate($dateStr, $hour);
+            $cursor = $segmentEnd;
+        }
+
+        return (float) round($total);
+    }
 }

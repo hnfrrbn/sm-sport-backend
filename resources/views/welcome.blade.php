@@ -20,15 +20,22 @@
                     <i class="bi bi-patch-check-fill text-warning"></i>
                     <span class="fw-semibold">Venue Resmi Olahraga Pasar Minggu</span>
                 </div>
-                <h1 class="h3 fw-bold text-white mb-2 tracking-tight">Booking Lapangan SM Sport Center</h1>
+                <h1 class="h3 fw-bold text-white mb-2 tracking-tight">Booking Lapangan {{ $venueSettings['venue_name'] ?? 'SM Sport Center' }}</h1>
                 <div class="d-flex flex-wrap align-items-center gap-2 text-white" style="font-size: 0.9rem;">
                     <span>
-                        <i class="bi bi-geo-alt-fill text-danger me-1"></i>Jati Padang, Pasar Minggu, Jakarta Selatan
+                        <i class="bi bi-geo-alt-fill text-danger me-1"></i>{{ $venueSettings['venue_short_address'] ?? 'Jati Padang, Pasar Minggu, Jakarta Selatan' }}
                     </span>
                     <span class="text-white-50 d-none d-sm-inline">•</span>
                     <span>
-                        <i class="bi bi-clock-fill text-warning me-1"></i>Buka Setiap Hari: <strong>08:00 - 23:00 WIB</strong>
+                        <i class="bi bi-clock-fill text-warning me-1"></i>Buka Setiap Hari: <strong>{{ $venueSettings['venue_hours'] ?? '08:00 - 23:00 WIB' }}</strong>
                     </span>
+                    <a href="{{ $venueSettings['maps_url'] ?? 'https://www.google.com/maps/search/?api=1&query=Jati+Padang+Pasar+Minggu+Jakarta+Selatan' }}"
+                       target="_blank" rel="noopener noreferrer"
+                       class="btn btn-sm fw-semibold text-white d-inline-flex align-items-center gap-1.5 ms-sm-1"
+                       style="background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(4px); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; font-size: 0.78rem; padding: 3px 12px;">
+                        <i class="bi bi-geo-alt-fill text-warning"></i>
+                        <span>Buka di Google Maps</span>
+                    </a>
                 </div>
             </div>
 

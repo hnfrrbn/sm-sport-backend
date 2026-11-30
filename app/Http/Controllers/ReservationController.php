@@ -73,6 +73,8 @@ class ReservationController extends Controller
     public function schedule(Request $request): JsonResponse
     {
         try {
+            Reservation::expireStalePending();
+
             $fieldId = $request->query('field_id', $request->input('field_id'));
             $dateParam = $request->query('date', $request->input('date'));
 
@@ -156,8 +158,8 @@ class ReservationController extends Controller
                 } elseif ($isPastSlot) {
                     // 1. Abu-abu: Lewat
                     $status = 'past';
-                } elseif ($isToday && $nowWib->gte($slotStart) && $nowWib->lt($slotEnd) && $confirmedRes) {
-                    // 2. Biru: Sedang Dimainkan
+                } elseif ($isToday && $nowWib->gte($slotStart) && $nowWib->lt($slotEnd) && $hasActiveRes) {
+                    // 2. Biru: Sedang Dimainkan (Lunas / Menunggu)
                     $status = 'in_play';
                 } elseif ($confirmedRes) {
                     // 3. Merah: Terisi / Lunas
@@ -174,12 +176,38 @@ class ReservationController extends Controller
                     'start' => $slotStartStr,
                     'end' => $slotEndStr,
                     'status' => $status,
+                    'price' => $field ? $field->getHourlyRate($dateString, $hour) : 0,
                 ];
+            }
+
+            $bookedIntervals = [];
+            if ($field) {
+                $bookedIntervals = Reservation::where('field_id', $field->id)
+                    ->whereDate('reservation_date', $dateString)
+                    ->where('status', '!=', 'cancelled')
+                    ->orderBy('start_time', 'asc')
+                    ->get(['id', 'start_time', 'end_time', 'status'])
+                    ->map(function ($r) {
+                        $isConfirmed = in_array(strtolower($r->status), ['paid', 'lunas', 'confirmed', 'dp']);
+                        return [
+                            'start' => Carbon::parse($r->start_time)->format('H:i'),
+                            'end' => Carbon::parse($r->end_time)->format('H:i'),
+                            'status' => $isConfirmed ? 'confirmed' : 'pending',
+                            'status_label' => $isConfirmed ? 'Terisi' : 'Menunggu Bayar',
+                        ];
+                    })
+                    ->values()
+                    ->all();
             }
 
             return response()->json([
                 'success' => true,
                 'slots' => $slots,
+                'booked_intervals' => $bookedIntervals,
+                'server_now_wib' => $currentTimeStr,
+                'is_today' => $isToday,
+                'is_past_date' => $isPastDate,
+                'base_price' => $field ? (float) $field->price_per_hour : 0,
                 'field' => $field ? $field->name : '-',
                 'field_id' => $field ? $field->id : null,
                 'date' => $dateString,
@@ -224,7 +252,7 @@ class ReservationController extends Controller
         $validated = $request->validated();
         $userId = Auth::id();
 
-        $customerName = trim($validated['customer_name'] ?? '');
+        $customerName = ucwords(strtolower(trim($validated['customer_name'] ?? '')));
         $customerPhone = trim($validated['customer_phone'] ?? '');
 
         if (! $userId) {
@@ -242,11 +270,27 @@ class ReservationController extends Controller
             $customerPhone = $customerPhone ?: (Auth::user()->phone ?? '-');
         }
 
-        $startTime = Carbon::createFromFormat('H:i', $validated['start_time']);
-        $endTime = Carbon::createFromFormat('H:i', $validated['end_time']);
+        $startTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['start_time'], 'Asia/Jakarta');
+        $endTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['end_time'], 'Asia/Jakarta');
 
         if ($endTime->lessThanOrEqualTo($startTime)) {
             return back()->withErrors(['time_range' => 'Jam selesai harus lebih besar dari jam mulai.'])->withInput();
+        }
+
+        $minOpen = Carbon::parse($validated['reservation_date'] . ' 08:00', 'Asia/Jakarta');
+        $maxClose = Carbon::parse($validated['reservation_date'] . ' 23:00', 'Asia/Jakarta');
+        if ($startTime->lt($minOpen) || $endTime->gt($maxClose)) {
+            return back()->withErrors(['time_range' => 'Jam bermain harus berada dalam jam operasional 08:00 - 23:00 WIB.'])->withInput();
+        }
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        if ($validated['reservation_date'] === $nowWib->toDateString() && $startTime->lt($nowWib->copy()->startOfMinute())) {
+            return back()->withErrors(['start_time' => 'Jam mulai (' . $startTime->format('H:i') . ' WIB) sudah terlewat dari waktu sekarang (' . $nowWib->format('H:i') . ' WIB).'])->withInput();
+        }
+
+        $totalMinutes = $startTime->diffInMinutes($endTime);
+        if ($totalMinutes < 30) {
+            return back()->withErrors(['time_range' => 'Durasi bermain minimal 30 menit.'])->withInput();
         }
 
         $field = Field::find($validated['field_id']);
@@ -254,30 +298,32 @@ class ReservationController extends Controller
             return back()->withErrors(['field_id' => 'Lapangan yang dipilih tidak ditemukan.'])->withInput();
         }
 
-        // Anti Double Booking Validation:
-        // HANYA berbenturan jika sudah ada reservasi yang disetujui / lunas oleh admin
+        // Validasi Bentrok Presisi Menit terhadap seluruh pesanan aktif (bukan cancelled)
         $conflictingReservation = Reservation::where('field_id', $field->id)
             ->whereDate('reservation_date', $validated['reservation_date'])
-            ->whereIn('status', ['paid', 'lunas', 'confirmed', 'dp'])
-            ->where(function ($q) use ($startTime, $endTime) {
-                $q->where(function ($sub) use ($startTime, $endTime) {
-                    $sub->where('start_time', '<', $endTime->format('H:i:s'))
-                        ->where('end_time', '>', $startTime->format('H:i:s'));
-                });
-            })
+            ->where('status', '!=', 'cancelled')
+            ->where('start_time', '<', $endTime->format('H:i:s'))
+            ->where('end_time', '>', $startTime->format('H:i:s'))
+            ->orderBy('start_time', 'asc')
             ->first();
 
         if ($conflictingReservation) {
+            $cStart = Carbon::parse($conflictingReservation->start_time)->format('H:i');
+            $cEnd = Carbon::parse($conflictingReservation->end_time)->format('H:i');
             return back()->withErrors([
-                'time_conflict' => 'Slot jam yang Anda pilih sudah terisi atau berbenturan dengan jadwal lain yang telah disetujui. Silakan pilih slot jam lain yang masih kosong.',
+                'time_conflict' => "Jadwal bentrok dengan pesanan yang sudah ada pada pukul {$cStart} - {$cEnd} WIB.",
             ])->withInput();
         }
 
         // Generate unique booking code e.g. RSV-261124-ABCD
         $bookingCode = 'RSV-' . date('ymd') . '-' . strtoupper(Str::random(4));
 
-        $duration = max(1, $endTime->diffInHours($startTime));
-        $totalPrice = $duration * $field->price_per_hour;
+        $duration = round($totalMinutes / 60, 2);
+        $totalPrice = $field->calculateDynamicPrice(
+            $validated['reservation_date'],
+            $startTime->format('H:i:s'),
+            $endTime->format('H:i:s')
+        );
 
         $reservation = new Reservation([
             'user_id' => $userId,
@@ -345,6 +391,9 @@ class ReservationController extends Controller
      */
     public function show(Reservation $reservation, Request $request)
     {
+        Reservation::expireStalePending();
+        $reservation->refresh();
+
         $user = Auth::user();
         $codeParam = $request->query('code');
         $sessionCode = session('last_booking_code');
@@ -522,6 +571,13 @@ class ReservationController extends Controller
             abort(403, 'Unauthorized');
         }
 
+        $code = $reservation->code;
+
+        // Hapus transaksi terkait jika ada
+        if ($reservation->transaction) {
+            $reservation->transaction->delete();
+        }
+
         $reservation->delete();
 
         ActivityLog::log(
@@ -529,10 +585,10 @@ class ReservationController extends Controller
             'delete',
             'Reservation',
             $reservation->id,
-            'Deleted reservation'
+            'Deleted reservation #' . $code
         );
 
-        return redirect()->route('admin.reservations.index')->with('success', 'Reservasi berhasil dihapus');
+        return back()->with('success', 'Reservasi #' . $code . ' berhasil dihapus secara permanen.');
     }
 
     /**
@@ -635,6 +691,8 @@ class ReservationController extends Controller
      */
     public function checkOrder(Request $request): View
     {
+        Reservation::expireStalePending();
+
         $query = trim($request->input('q', $request->query('q', '')));
         $reservations = collect();
         $searched = false;

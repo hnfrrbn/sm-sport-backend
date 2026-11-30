@@ -1,10 +1,12 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="SM Sport Center - Booking Lapangan Futsal & Badminton Mudah, Cepat, dan Instan Tanpa Ribet.">
     <meta name="theme-color" content="#059669">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/sm-sport-logo.svg') }}">
     <title>@yield('title', 'Booking Lapangan Futsal & Badminton') - SM Sport Center</title>
 
@@ -34,7 +36,7 @@
 
         html, body {
             max-width: 100vw;
-            overflow-x: hidden;
+            overflow-x: clip;
         }
 
         body {
@@ -64,14 +66,50 @@
             color: var(--primary-emerald-hover);
         }
 
-        /* Navbar: Bersih & Minimalis */
+        /* Navbar: Sticky, Bersih & Minimalis */
         .site-navbar {
-            background: #FFFFFF;
-            border-bottom: 1px solid var(--border-subtle);
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+            background-color: #FFFFFF !important;
+            border-bottom: 1px solid #E2E8F0 !important;
+            box-shadow: none !important;
+            position: -webkit-sticky;
             position: sticky;
             top: 0;
-            z-index: 1030;
+            z-index: 1050;
+        }
+
+        @media (min-width: 768px) {
+            .site-navbar .navbar-collapse {
+                background: transparent !important;
+                border: 0 !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin-top: 0 !important;
+            }
+        }
+
+        @media (max-width: 991.98px) {
+            .site-navbar .navbar-collapse {
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                z-index: 1050;
+                background-color: #FFFFFF !important;
+                border-top: 1px solid #E2E8F0;
+                border-bottom: 1px solid #E2E8F0;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+                padding: 1rem;
+            }
+            .site-navbar .navbar-collapse .nav-link,
+            .site-navbar .navbar-collapse .btn {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0.625rem 0.75rem;
+                border-radius: 0.5rem;
+                justify-content: flex-start;
+            }
         }
 
         .navbar-brand {
@@ -276,6 +314,16 @@
         }
 
         /* Mobile navbar explicit collapse */
+        @media (min-width: 768px) {
+            .site-navbar .navbar-collapse {
+                background: transparent !important;
+                border: 0 !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin-top: 0 !important;
+            }
+        }
+
         @media (max-width: 991.98px) {
             .site-navbar .navbar-collapse:not(.show) {
                 display: none !important;
@@ -289,13 +337,14 @@
 
         @media (max-width: 767.98px) {
             .floating-whatsapp {
-                bottom: 18px;
-                right: 16px;
-                padding: 8px 14px;
-                font-size: 0.8rem;
+                bottom: 5.5rem;
+                right: 1rem;
+                padding: 9px 14px;
+                font-size: 0.85rem;
+                z-index: 1035;
             }
             main {
-                padding-bottom: 105px !important;
+                padding-bottom: 115px !important;
             }
             .site-footer {
                 padding-bottom: 110px !important;
@@ -310,60 +359,63 @@
     </style>
     @stack('styles')
 </head>
-<body>
+<body class="bg-slate-50 text-slate-800 overflow-x-hidden">
 
-    <!-- NAVBAR SEDERHANA: Logo, Pesan Lapangan, Cek Status, Login Admin -->
-    <nav class="navbar navbar-expand-lg site-navbar py-2.5">
-        <div class="container">
-            <a class="navbar-brand" href="{{ route('home') }}">
+    <!-- NAVBAR STICKY GLOBAL: Logo, Pesan Lapangan, Cek Status, Login Admin -->
+    <nav class="navbar navbar-expand-lg site-navbar w-full sticky top-0 z-50 bg-white border-b border-slate-200 transition-all duration-300">
+        <div class="container max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <a class="navbar-brand flex items-center gap-2.5 m-0" href="{{ route('home') }}">
                 <span class="brand-monogram">SM</span>
                 <span>SM Sport Center</span>
             </a>
 
             <!-- Mobile Toggle -->
-            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
+            <button class="navbar-toggler border-0 shadow-none position-relative z-50" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
                 <i class="bi bi-list fs-3 text-dark"></i>
             </button>
 
-            <div class="collapse navbar-collapse" id="navbarContent">
-                <ul class="navbar-nav ms-auto align-items-lg-center gap-1 gap-lg-2 mt-2 mt-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold {{ request()->routeIs('home') ? 'active text-success' : '' }}" href="{{ route('home') }}">
-                            <i class="bi bi-house-door me-1"></i> Beranda
+            <div class="collapse navbar-collapse bg-white border-t border-slate-200 shadow-lg px-4 py-4 space-y-2 transition-all duration-200 ease-out md:static md:flex md:items-center md:gap-6 md:bg-transparent md:shadow-none md:border-0 md:p-0 md:mt-0" id="navbarContent">
+                <ul class="navbar-nav ms-auto flex items-center gap-1 lg:gap-2">
+                    <li class="nav-item flex items-center">
+                        <a class="nav-link fw-semibold w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200 ease-out {{ request()->routeIs('home') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('home') }}">
+                            <i class="bi bi-house-door"></i>
+                            <span>Beranda</span>
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold {{ request()->routeIs('reservations.create') ? 'active text-success' : '' }}" href="{{ route('reservations.create') }}">
-                            <i class="bi bi-calendar-check me-1"></i> Pesan Lapangan
+                    <li class="nav-item flex items-center">
+                        <a class="nav-link fw-semibold w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200 ease-out {{ request()->routeIs('reservations.create') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('reservations.create') }}">
+                            <i class="bi bi-calendar-check"></i>
+                            <span>Pesan Lapangan</span>
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold {{ request()->routeIs('reservations.check') ? 'active text-success' : '' }}" href="{{ route('reservations.check') }}">
-                            <i class="bi bi-search me-1"></i> Cek Status Pesanan
+                    <li class="nav-item flex items-center">
+                        <a class="nav-link fw-semibold w-full flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-200 ease-out {{ request()->routeIs('reservations.check') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('reservations.check') }}">
+                            <i class="bi bi-search"></i>
+                            <span>Cek Status Pesanan</span>
                         </a>
                     </li>
                     @auth
                         @if(auth()->user()->isAdmin())
-                            <li class="nav-item ms-lg-2">
-                                <a href="{{ route('admin.dashboard') }}" class="btn btn-sm btn-outline-success px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5">
+                            <li class="nav-item flex items-center ms-lg-2">
+                                <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white transition-all duration-200 ease-out text-decoration-none">
                                     <i class="bi bi-speedometer2"></i>
                                     <span>Dashboard Admin</span>
                                 </a>
                             </li>
-                            <li class="nav-item ms-lg-1">
+                            <li class="nav-item flex items-center ms-lg-1">
                                 <form action="{{ route('logout') }}" method="POST" class="d-inline m-0">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-danger px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 text-white shadow-sm" title="Keluar dari Akun Admin">
+                                    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all duration-200 ease-out" title="Keluar dari Akun Admin">
                                         <i class="bi bi-box-arrow-right"></i>
                                         <span>Logout</span>
                                     </button>
                                 </form>
                             </li>
                         @else
-                            <li class="nav-item ms-lg-2">
+                            <li class="nav-item flex items-center ms-lg-2">
                                 <form action="{{ route('logout') }}" method="POST" class="d-inline m-0">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-outline-danger px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5">
+                                    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-all duration-200 ease-out">
                                         <i class="bi bi-box-arrow-right"></i>
                                         <span>Logout</span>
                                     </button>
@@ -371,9 +423,9 @@
                             </li>
                         @endif
                     @else
-                        <li class="nav-item ms-lg-2">
-                            <a href="{{ route('login') }}" class="btn btn-sm btn-outline-secondary px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 text-muted" title="Masuk ke Panel Pengelola">
-                                <i class="bi bi-lock me-1"></i>
+                        <li class="nav-item flex items-center ms-lg-2">
+                            <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all duration-200 ease-out text-decoration-none" title="Masuk ke Panel Pengelola">
+                                <i class="bi bi-lock"></i>
                                 <span>Login Admin</span>
                             </a>
                         </li>
@@ -425,20 +477,29 @@
                 <div class="col-md-6 text-center text-md-start">
                     <div class="fw-bold text-dark mb-1 d-flex align-items-center justify-content-center justify-content-md-start gap-2">
                         <span class="brand-monogram" style="width: 26px; height: 26px; font-size: 0.72rem; border-radius: 6px;">SM</span>
-                        <span>SM Sport Center</span>
+                        <span>{{ $venueSettings['venue_name'] ?? 'SM Sport Center' }}</span>
                     </div>
-                    <div class="small text-muted">
-                        <i class="bi bi-geo-alt text-danger me-1"></i> Jati Padang, RT/RW 006/003, Pasar Minggu, Jakarta Selatan
+                    <div class="small text-muted d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2">
+                        <span>
+                            <i class="bi bi-geo-alt text-danger me-1"></i> {{ $venueSettings['venue_address'] ?? 'Jati Padang, RT/RW 006/003, Pasar Minggu, Jakarta Selatan' }}
+                        </span>
+                        <a href="{{ $venueSettings['maps_url'] ?? 'https://www.google.com/maps/search/?api=1&query=Jati+Padang+Pasar+Minggu+Jakarta+Selatan' }}"
+                           target="_blank" rel="noopener noreferrer"
+                           class="btn btn-outline-success btn-sm py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1"
+                           style="font-size: 0.72rem; border-radius: 6px;">
+                            <i class="bi bi-map"></i>
+                            <span>Buka di Google Maps</span>
+                        </a>
                     </div>
                 </div>
                 <div class="col-md-6 text-center text-md-end">
                     <div class="small text-muted mb-1">
-                        <i class="bi bi-clock text-success me-1"></i> Buka Setiap Hari: <strong>08:00 - 23:00 WIB</strong>
+                        <i class="bi bi-clock text-success me-1"></i> Buka Setiap Hari: <strong>{{ $venueSettings['venue_hours'] ?? '08:00 - 23:00 WIB' }}</strong>
                     </div>
                     <div class="small">
                         <i class="bi bi-whatsapp text-success me-1"></i> Bantuan WhatsApp Admin: 
-                        <a href="https://wa.me/6281384665386?text=Halo%20Admin%20SM%20Sport%20Center%2C%20saya%20ingin%20bertanya%20seputar%20booking%20lapangan" target="_blank" rel="noopener noreferrer" class="fw-bold text-success">
-                            0813-8466-5386
+                        <a href="https://wa.me/{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}?text=Halo%20Admin%20SM%20Sport%20Center%2C%20saya%20ingin%20bertanya%20seputar%20booking%20lapangan" target="_blank" rel="noopener noreferrer" class="fw-bold text-success">
+                            {{ $venueSettings['admin_whatsapp_display'] ?? '0813-8466-5386' }}
                         </a>
                     </div>
                 </div>
@@ -471,7 +532,7 @@
 
     <!-- TOMBOL FLOATING WHATSAPP (Hanya untuk Tamu / Pelanggan, disembunyikan untuk Admin) -->
     @if(!auth()->check() || !auth()->user()->isAdmin())
-        <a href="https://wa.me/6281384665386?text=Halo%20Admin%20SM%20Sport%20Center%20Pasar%20Minggu%2C%20saya%20ingin%20bertanya%20seputar%20jadwal%20lapangan" class="floating-whatsapp" target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp Admin">
+        <a href="https://wa.me/{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}?text=Halo%20Admin%20SM%20Sport%20Center%20Pasar%20Minggu%2C%20saya%20ingin%20bertanya%20seputar%20jadwal%20lapangan" class="floating-whatsapp bottom-24 right-4 z-40 px-3.5 py-2.5 text-sm" target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp Admin">
             <i class="bi bi-whatsapp fs-5"></i>
             <span>Chat Admin</span>
         </a>

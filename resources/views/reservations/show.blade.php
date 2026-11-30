@@ -8,27 +8,30 @@
         <div class="col-lg-8 col-xl-7">
 
             <!-- Navigasi Atas Sederhana (Hanya Kembali ke Beranda) -->
-            <div class="mb-3">
-                <a href="{{ route('home') }}" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-arrow-left me-1"></i> Kembali ke Beranda
+            <div class="mb-2">
+                <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-xs font-semibold shadow-xs transition-all mb-3 text-decoration-none" style="background-color: #ECFDF5; border-color: #A7F3D0; color: #065F46; border-radius: 9999px;">
+                    <svg class="w-3.5 h-3.5" style="width: 14px; height: 14px;" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                    </svg>
+                    <span>Kembali ke Beranda</span>
                 </a>
             </div>
 
             <!-- Stepper Ringkas (Langkah 3: Bayar via WhatsApp) -->
             <div class="card border-0 mb-4 shadow-sm" style="background: #F0FDF4; border: 1px solid #DCFCE7 !important;">
-                <div class="card-body py-2.5 px-4">
-                    <div class="row text-center g-2 align-items-center">
-                        <div class="col-4 text-muted small">
-                            <i class="bi bi-check-circle-fill text-success me-1"></i> 1. Jadwal
+                <div class="card-body py-2.5 px-2 px-sm-4">
+                    <div class="d-flex align-items-center justify-content-between text-center text-xs sm:text-sm" style="font-size: 0.78rem;">
+                        <div class="flex-fill text-muted text-nowrap px-1">
+                            <i class="bi bi-check-circle-fill text-success me-0.5"></i> 1. Jadwal
                         </div>
-                        <div class="col-4 text-muted small border-start border-end">
-                            <i class="bi bi-check-circle-fill text-success me-1"></i> 2. Data Diri
+                        <div class="flex-fill text-muted border-start border-end text-nowrap px-1">
+                            <i class="bi bi-check-circle-fill text-success me-0.5"></i> 2. Data Diri
                         </div>
-                        <div class="col-4">
+                        <div class="flex-fill text-nowrap px-1">
                             @if(in_array(strtolower($reservation->status), ['paid', 'lunas', 'confirmed', 'dp']) || ($reservation->transaction && in_array(strtolower($reservation->transaction->status), ['paid', 'completed'])))
-                                <strong class="text-success small"><i class="bi bi-check-circle-fill me-1"></i> 3. Lunas &amp; Terkonfirmasi</strong>
+                                <strong class="text-success"><i class="bi bi-check-circle-fill me-0.5"></i> 3. Lunas</strong>
                             @else
-                                <strong class="text-success small"><i class="bi bi-record-circle me-1"></i> 3. Bayar via WA</strong>
+                                <strong class="text-success"><i class="bi bi-record-circle me-0.5"></i> 3. Bayar WA</strong>
                             @endif
                         </div>
                     </div>
@@ -69,7 +72,10 @@
                             . "Terima kasih.";
                 }
 
-                $waUrl = "https://wa.me/6281384665386?text=" . urlencode($waText);
+                $waNumber = $venueSettings['admin_whatsapp'] ?? '6281384665386';
+                $waDisplay = $venueSettings['admin_whatsapp_display'] ?? '0813-8466-5386';
+                $waUrl = "https://wa.me/{$waNumber}?text=" . urlencode($waText);
+                $deadlineIso = $reservation->payment_deadline ? $reservation->payment_deadline->toIso8601String() : null;
             @endphp
 
             <!-- KARTU UTAMA: RINGKASAN PESANAN BERSIH & JELAS -->
@@ -144,7 +150,21 @@
             </div>
 
             @if(!$isPaid && $reservation->status !== 'cancelled')
-                <!-- KOTAK PANDUAN SINGKAT PEMBAYARAN VIA WHATSAPP -->
+                <!-- KOTAK BATAS WAKTU PEMBAYARAN & PANDUAN -->
+                @if($deadlineIso)
+                    <div class="alert alert-warning border border-warning-subtle shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                        <div class="d-flex align-items-center gap-2 small">
+                            <i class="bi bi-hourglass-split text-warning-emphasis fs-5"></i>
+                            <span>
+                                <strong>Batas Waktu Pembayaran:</strong>
+                                Pesanan otomatis dibatalkan jika belum dikonfirmasi sebelum
+                                <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong>.
+                            </span>
+                        </div>
+                        <span class="badge bg-warning text-dark font-monospace fs-6 px-2.5 py-1" id="paymentCountdown" data-deadline="{{ $deadlineIso }}">--:--</span>
+                    </div>
+                @endif
+
                 <div class="card border-0 mb-4 shadow-sm" style="background: #F0FDF4; border: 1px solid #BBF7D0 !important;">
                     <div class="card-body p-3.5">
                         <div class="d-flex align-items-start gap-2.5">
@@ -166,7 +186,7 @@
                    class="btn btn-success w-100 py-3 fw-bold shadow d-flex align-items-center justify-content-center gap-2" 
                    style="font-size: 1.05rem; border-radius: 10px;">
                     <i class="bi bi-whatsapp fs-4"></i>
-                    <span>{{ $isPaid ? 'Hubungi Admin via WhatsApp (0813-8466-5386)' : 'Kirim & Bayar via WhatsApp Admin (0813-8466-5386)' }}</span>
+                    <span>{{ $isPaid ? "Hubungi Admin via WhatsApp ({$waDisplay})" : "Kirim & Bayar via WhatsApp Admin ({$waDisplay})" }}</span>
                 </a>
 
                 @if($isPaid)
@@ -227,6 +247,29 @@ function fallbackCopy(text, callback) {
     }
     document.body.removeChild(textArea);
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+    const countdownEl = document.getElementById('paymentCountdown');
+    if (!countdownEl) return;
+    const deadlineMs = new Date(countdownEl.dataset.deadline).getTime();
+
+    function updateCountdown() {
+        const diff = deadlineMs - Date.now();
+        if (diff <= 0) {
+            countdownEl.textContent = '00:00';
+            countdownEl.classList.remove('bg-warning', 'text-dark');
+            countdownEl.classList.add('bg-danger', 'text-white');
+            return;
+        }
+        const totalSec = Math.floor(diff / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        countdownEl.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+});
 </script>
 @endpush
 @endsection

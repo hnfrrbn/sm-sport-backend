@@ -3,114 +3,186 @@
 @section('title', 'Dashboard Admin - SM Sport Center')
 
 @section('content')
+<style>
+  .dash-header-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .dash-header-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 240px;
+  }
+  .dash-kpi-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+    width: 100%;
+  }
+  .dash-kpi-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+    width: 100%;
+  }
+  @media (min-width: 640px) {
+    .dash-kpi-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .dash-kpi-grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .dash-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  .dash-kpi-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #475569;
+    text-transform: uppercase;
+    margin: 0;
+    line-height: 1.3;
+  }
+  .dash-kpi-num {
+    font-size: 21px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 8px 0 6px 0;
+    line-height: 1.2;
+  }
+  .dash-kpi-sub {
+    font-size: 12px;
+    color: #64748b;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dash-kpi-badge {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .dash-kpi-badge svg {
+    width: 17px;
+    height: 17px;
+  }
+</style>
+
 <div class="container py-3">
 
-    <!-- 1. HEADER ATAS MINIMALIS -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4 pb-2 border-bottom">
+    <!-- 1. HEADER ATAS (JUDUL KIRI + 3 TOMBOL BERTUMPUK DI KANAN) -->
+    <div class="dash-header-wrap">
         <div>
-            <h1 class="h3 fw-bold text-dark mb-1">
+            <h1 class="h3 fw-bold text-dark mb-1 text-nowrap">
                 <i class="bi bi-speedometer2 text-success me-2"></i>Dashboard Admin
             </h1>
             <p class="text-muted small mb-0">
-                <i class="bi bi-calendar3 text-success me-1"></i> {{ $todayDateIndo ?? date('d M Y') }} • SM Sport Center Pasar Minggu
+                <i class="bi bi-calendar3 text-success me-1"></i> {{ $todayDateIndo ?? date('d M Y') }} • {{ $venueSettings['venue_name'] ?? 'SM Sport Center' }} Pasar Minggu
             </p>
         </div>
-        <div>
-            <a href="{{ route('admin.manual_booking') }}" class="btn btn-primary px-3 py-2 fw-semibold shadow-sm">
-                <i class="bi bi-plus-circle me-1.5"></i> + Input Booking Manual (Walk-in)
+        <div class="dash-header-actions">
+            <a href="{{ route('admin.manual_booking') }}" class="btn btn-primary px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap">
+                <i class="bi bi-plus-circle"></i>
+                <span>+ Booking Manual</span>
             </a>
+            <a href="{{ route('admin.export_excel', ['schedule_date' => $scheduleDate]) }}" class="btn btn-success px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap">
+                <i class="bi bi-file-earmark-excel-fill"></i>
+                <span>Export Excel</span>
+            </a>
+            <button type="button" class="btn btn-outline-secondary px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap" data-bs-toggle="modal" data-bs-target="#venueSettingsModal">
+                <i class="bi bi-gear-fill"></i>
+                <span>Pengaturan Venue</span>
+            </button>
         </div>
     </div>
 
-    <!-- 2. RINGKASAN STATISTIK (5 KARTU SEJAJAR: PENDAPATAN HARI INI, BULANAN, TAHUNAN, JADWAL, PENDING) -->
-    <div class="row g-2 g-md-3 mb-4">
-        <!-- 1. Pendapatan Hari Ini / Tanggal Terpilih -->
-        <div class="col-6 col-md-4 col-xl">
-            <div class="card bg-white border shadow-sm p-3 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted fw-semibold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                        {{ $isScheduleToday ? 'Pendapatan Hari Ini' : 'Pendapatan ' . $scheduleDateIndoShort }}
-                    </span>
-                    <div class="rounded-circle bg-success-subtle p-1.5 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="bi bi-cash-stack text-success fs-6"></i>
-                    </div>
-                </div>
-                <h4 class="fw-bolder text-dark mb-1 fs-5">Rp {{ number_format($todayRevenue, 0, ',', '.') }}</h4>
-                <small class="text-muted" style="font-size: 0.72rem;">
-                    <i class="bi bi-calendar-check text-success me-1"></i> {{ $scheduleDateIndoShort }}
-                </small>
+    <!-- 2. RINGKASAN STATISTIK (3 KARTU PENDAPATAN ATAS + 2 KARTU OPERASIONAL BAWAH) -->
+    <div class="dash-kpi-grid-3">
+        <!-- 1. Pendapatan Hari Ini -->
+        <div class="dash-kpi-card">
+            <div style="min-width: 0; flex: 1;">
+                <p class="dash-kpi-label">{{ $isScheduleToday ? 'PENDAPATAN HARI INI' : 'PENDAPATAN ' . strtoupper($scheduleDateIndoShort) }}</p>
+                <div class="dash-kpi-num">Rp {{ number_format($todayRevenue, 0, ',', '.') }}</div>
+                <p class="dash-kpi-sub"><i class="bi bi-calendar-check text-success"></i> {{ $scheduleDateIndoShort }}</p>
+            </div>
+            <div class="dash-kpi-badge" style="background-color: #ECFDF5; color: #059669;">
+                <i class="bi bi-cash-stack"></i>
             </div>
         </div>
 
         <!-- 2. Pendapatan Bulanan -->
-        <div class="col-6 col-md-4 col-xl">
-            <div class="card bg-white border shadow-sm p-3 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted fw-semibold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                        Pendapatan Bulanan
-                    </span>
-                    <div class="rounded-circle bg-info-subtle p-1.5 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="bi bi-graph-up-arrow text-info fs-6"></i>
-                    </div>
-                </div>
-                <h4 class="fw-bolder text-dark mb-1 fs-5">Rp {{ number_format($monthlyRevenue, 0, ',', '.') }}</h4>
-                <small class="text-muted" style="font-size: 0.72rem;">
-                    <i class="bi bi-calendar-month text-info me-1"></i> {{ $selectedMonthLabel }}
-                </small>
+        <div class="dash-kpi-card">
+            <div style="min-width: 0; flex: 1;">
+                <p class="dash-kpi-label">PENDAPATAN BULANAN</p>
+                <div class="dash-kpi-num">Rp {{ number_format($monthlyRevenue, 0, ',', '.') }}</div>
+                <p class="dash-kpi-sub"><i class="bi bi-calendar-month text-info"></i> {{ $selectedMonthLabel }}</p>
+            </div>
+            <div class="dash-kpi-badge" style="background-color: #F0F9FF; color: #0284C7;">
+                <i class="bi bi-graph-up-arrow"></i>
             </div>
         </div>
 
         <!-- 3. Pendapatan Tahunan -->
-        <div class="col-6 col-md-4 col-xl">
-            <div class="card bg-white border shadow-sm p-3 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted fw-semibold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                        Pendapatan Tahunan
-                    </span>
-                    <div class="rounded-circle bg-primary-subtle p-1.5 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="bi bi-wallet2 text-primary fs-6"></i>
-                    </div>
-                </div>
-                <h4 class="fw-bolder text-dark mb-1 fs-5">Rp {{ number_format($yearlyRevenue, 0, ',', '.') }}</h4>
-                <small class="text-muted" style="font-size: 0.72rem;">
-                    <i class="bi bi-trophy text-primary me-1"></i> {{ $selectedYearLabel }}
-                </small>
+        <div class="dash-kpi-card">
+            <div style="min-width: 0; flex: 1;">
+                <p class="dash-kpi-label">PENDAPATAN TAHUNAN</p>
+                <div class="dash-kpi-num">Rp {{ number_format($yearlyRevenue, 0, ',', '.') }}</div>
+                <p class="dash-kpi-sub"><i class="bi bi-trophy text-primary"></i> {{ $selectedYearLabel }}</p>
+            </div>
+            <div class="dash-kpi-badge" style="background-color: #EFF6FF; color: #2563EB;">
+                <i class="bi bi-wallet2"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="dash-kpi-grid-2">
+        <!-- 4. Jadwal Hari Ini -->
+        <div class="dash-kpi-card">
+            <div style="min-width: 0; flex: 1;">
+                <p class="dash-kpi-label">{{ $isScheduleToday ? 'JADWAL HARI INI' : 'JADWAL ' . strtoupper($scheduleDateIndoShort) }}</p>
+                <div class="dash-kpi-num">{{ $todayPlayingCount }} <span style="font-size: 14px; font-weight: 500; color: #64748b;">Sesi</span></div>
+                <p class="dash-kpi-sub"><i class="bi bi-geo-alt text-primary"></i> {{ $isScheduleToday ? 'Pemakaian hari ini' : 'Pemakaian tanggal ini' }}</p>
+            </div>
+            <div class="dash-kpi-badge" style="background-color: #EFF6FF; color: #2563EB;">
+                <i class="bi bi-calendar2-check"></i>
             </div>
         </div>
 
-        <!-- 4. Jadwal Main Hari Ini / Tanggal Terpilih -->
-        <div class="col-6 col-md-6 col-xl">
-            <div class="card bg-white border shadow-sm p-3 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted fw-semibold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                        {{ $isScheduleToday ? 'Jadwal Hari Ini' : 'Jadwal ' . $scheduleDateIndoShort }}
-                    </span>
-                    <div class="rounded-circle bg-primary-subtle p-1.5 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="bi bi-calendar2-check text-primary fs-6"></i>
-                    </div>
-                </div>
-                <h4 class="fw-bolder text-dark mb-1 fs-5">{{ $todayPlayingCount }} <span class="fs-6 fw-normal text-muted">Sesi</span></h4>
-                <small class="text-muted" style="font-size: 0.72rem;">
-                    <i class="bi bi-geo-alt text-primary me-1"></i> {{ $isScheduleToday ? 'Pemakaian hari ini' : 'Pemakaian tanggal ini' }}
-                </small>
+        <!-- 5. Menunggu Bayar -->
+        <div class="dash-kpi-card">
+            <div style="min-width: 0; flex: 1;">
+                <p class="dash-kpi-label">MENUNGGU BAYAR</p>
+                <div class="dash-kpi-num" style="color: {{ $pendingReservations->count() > 0 ? '#D97706' : '#0f172a' }};">{{ $pendingReservations->count() }} <span style="font-size: 14px; font-weight: 500; color: #64748b;">Pesanan</span></div>
+                <p class="dash-kpi-sub"><i class="bi bi-chat-dots text-warning"></i> Butuh konfirmasi WA</p>
             </div>
-        </div>
-
-        <!-- 5. Menunggu Pembayaran -->
-        <div class="col-12 col-md-6 col-xl">
-            <div class="card bg-white border shadow-sm p-3 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted fw-semibold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                        Menunggu Bayar
-                    </span>
-                    <div class="rounded-circle bg-warning-subtle p-1.5 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-                        <i class="bi bi-whatsapp text-warning fs-6"></i>
-                    </div>
-                </div>
-                <h4 class="fw-bolder mb-1 fs-5" style="color: #D97706 !important;">{{ $pendingReservations->count() }} <span class="fs-6 fw-normal text-muted">Pesanan</span></h4>
-                <small class="text-muted" style="font-size: 0.72rem;">
-                    <i class="bi bi-chat-dots text-warning me-1"></i> Butuh konfirmasi WA
-                </small>
+            <div class="dash-kpi-badge" style="background-color: #FFFBEB; color: #D97706;">
+                <i class="bi bi-whatsapp"></i>
             </div>
         </div>
     </div>
@@ -204,12 +276,18 @@
                                     <i class="bi bi-slash-circle me-1"></i> Tutup / Maintenance
                                 </span>
                             @elseif($rt['state'] === 'playing')
-                                <span class="badge text-white border-0 fw-semibold py-1 px-2.5 shadow-sm" style="background-color: #2563EB !important;" title="Sedang dimainkan saat ini">
-                                    <i class="bi bi-play-circle-fill me-1"></i> Sedang Dimainkan: <strong>{{ $rt['customer'] }}</strong> ({{ $rt['time'] }} WIB)
+                                <span class="badge text-white border-0 fw-semibold py-1 px-2.5 shadow-sm d-inline-flex align-items-center gap-1" style="background-color: #2563EB !important;" title="Sedang dimainkan saat ini oleh {{ $rt['customer'] }} ({{ $rt['time'] }} WIB)">
+                                    <i class="bi bi-play-circle-fill me-1"></i>
+                                    <span>Sedang Dimainkan:</span>
+                                    <strong class="d-inline-block text-truncate truncate max-w-[150px]" style="max-width: 150px; vertical-align: bottom;">{{ $rt['customer'] }}</strong>
+                                    <span>({{ $rt['time'] }} WIB)</span>
                                 </span>
                             @elseif($rt['state'] === 'in_use')
-                                <span class="badge bg-warning text-dark border border-warning fw-semibold py-1 px-2.5" title="Sesi booking sedang berlangsung (Menunggu Bayar)">
-                                    <i class="bi bi-clock-history me-1"></i> Menunggu Bayar: <strong>{{ $rt['customer'] }}</strong> • {{ $rt['time'] }} WIB
+                                <span class="badge bg-warning text-dark border border-warning fw-semibold py-1 px-2.5 d-inline-flex align-items-center gap-1" title="Sesi booking sedang berlangsung (Menunggu Bayar) oleh {{ $rt['customer'] }} ({{ $rt['time'] }} WIB)">
+                                    <i class="bi bi-clock-history me-1"></i>
+                                    <span>Menunggu Bayar:</span>
+                                    <strong class="d-inline-block text-truncate truncate max-w-[150px]" style="max-width: 150px; vertical-align: bottom;">{{ $rt['customer'] }}</strong>
+                                    <span>• {{ $rt['time'] }} WIB</span>
                                 </span>
                             @else
                                 <span class="badge bg-success-subtle text-success border border-success-subtle fw-semibold py-1 px-2.5">
@@ -286,6 +364,21 @@
                             @endif
                         @endforeach
                     </div>
+
+                    <!-- Daftar Blok Jadwal Terisi Presisi Menit (contoh: 10:15 - 12:15 • Budi) -->
+                    @if(!empty($item['booked_blocks']))
+                        <div class="mt-2 pt-2 border-top d-flex flex-wrap align-items-center gap-1.5">
+                            <span class="text-muted" style="font-size: 0.72rem;"><i class="bi bi-clock-fill text-secondary me-1"></i>Terisi:</span>
+                            @foreach($item['booked_blocks'] as $blk)
+                                <button type="button"
+                                        class="badge border px-2 py-1 fw-semibold {{ $blk['res_status'] === 'confirmed' ? 'bg-danger-subtle text-danger border-danger-subtle' : 'bg-warning-subtle text-warning-emphasis border-warning-subtle' }}"
+                                        style="font-size: 0.72rem; cursor: pointer;"
+                                        onclick="showSlotDetail('{{ $blk['booking_code'] }}', '{{ addslashes($blk['customer_name']) }}', '{{ $blk['customer_phone'] }}', '{{ addslashes($field->name) }}', '{{ $scheduleDateIndo }}', '{{ $blk['start'] }} - {{ $blk['end'] }} WIB', '{{ $blk['res_status'] === 'confirmed' ? 'Lunas / Terkonfirmasi' : 'Menunggu Pembayaran via WhatsApp' }}', '{{ number_format($blk['total_price'], 0, ',', '.') }}', '{{ $blk['res_id'] }}', '{{ $blk['res_status'] }}', '{{ addslashes($blk['notes'] ?? '') }}')">
+                                    {{ $blk['start'] }} - {{ $blk['end'] }} • {{ $blk['customer_name'] }}
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </div>
@@ -431,37 +524,70 @@
 
     <!-- 4. BAGIAN 2: DAFTAR RESERVASI & JADWAL MAIN -->
     <div class="card bg-white border shadow-sm">
-        <div class="card-header bg-white border-bottom py-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
-            <div>
-                <h2 class="h6 fw-bold text-dark mb-0">
-                    <i class="bi bi-calendar2-range text-success me-1.5"></i> Daftar Reservasi & Jadwal Main
-                </h2>
-                <small class="text-muted">Data reservasi terbaru yang tercatat di sistem.</small>
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-column gap-3">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                <div>
+                    <h2 class="h6 fw-bold text-dark mb-0">
+                        <i class="bi bi-calendar2-range text-success me-1.5"></i> Daftar Reservasi & Jadwal Main
+                    </h2>
+                    <small class="text-muted">Cari, filter, konfirmasi lunas, batalkan, atau hapus data reservasi.</small>
+                </div>
+                <!-- Filter Cepat: Semua / Hari Ini -->
+                <div class="btn-group p-1 bg-light border rounded-3" role="group" aria-label="Filter Reservasi">
+                    <button type="button" class="btn btn-sm btn-outline-secondary active rsv-tab-btn" data-filter="all">
+                        Semua ({{ $recentReservations->count() }})
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rsv-tab-btn" data-filter="today">
+                        Hari Ini ({{ $recentReservations->filter(fn($r) => \Carbon\Carbon::parse($r->reservation_date)->isToday())->count() }})
+                    </button>
+                </div>
             </div>
-            <!-- Filter Cepat: Semua / Hari Ini -->
-            <div class="btn-group p-1 bg-light border rounded-3" role="group" aria-label="Filter Reservasi">
-                <button type="button" class="btn btn-sm btn-outline-secondary active rsv-tab-btn" data-filter="all">
-                    Semua ({{ $recentReservations->count() }})
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rsv-tab-btn" data-filter="today">
-                    Hari Ini ({{ $recentReservations->filter(fn($r) => \Carbon\Carbon::parse($r->reservation_date)->isToday())->count() }})
-                </button>
+
+            <!-- Bar Kontrol Pencarian & Filter (Kode/Nama/WA, Status, Tanggal Main) -->
+            <div class="row g-2 align-items-center bg-light p-2.5 rounded-3 border">
+                <div class="col-12 col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0 text-muted">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        <input type="text" id="rsvSearchInput" class="form-control border-start-0 ps-0" placeholder="Cari Kode Booking, Nama Pemesan, atau No. WA...">
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select id="rsvStatusFilter" class="form-select form-select-sm">
+                        <option value="all">Semua Status</option>
+                        <option value="confirmed">Lunas</option>
+                        <option value="pending">Menunggu Bayar</option>
+                        <option value="cancelled">Batal</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <input type="date" id="rsvDateFilter" class="form-control form-control-sm" title="Filter Tanggal Main">
+                </div>
+                <div class="col-12 col-md-1 d-grid">
+                    <button type="button" id="rsvResetFilterBtn" class="btn btn-sm btn-outline-secondary" title="Reset Pencarian & Filter">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" id="reservationsTable">
-                <thead class="table-light small text-muted">
-                    <tr>
-                        <th>KODE</th>
-                        <th>PEMESAN & WHATSAPP</th>
-                        <th>LAPANGAN</th>
-                        <th>TANGGAL & JAM MAIN</th>
-                        <th>STATUS</th>
-                        <th>TOTAL</th>
-                        <th class="text-end" style="min-width: 140px;">AKSI</th>
-                    </tr>
-                </thead>
+        <!-- Area Scroll Internal Daftar Reservasi (Max 380px) -->
+        <div class="rsv-scroll-container max-h-[380px] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl m-3 mt-0">
+            <!-- Tampilan Tabel Desktop (>= 992px / lg:) -->
+            <div class="table-responsive d-none d-lg-block hidden lg:block">
+                <table class="table table-hover align-middle mb-0" id="reservationsTable">
+                    <thead class="table-light small text-muted sticky top-0 z-10 bg-slate-50" style="position: sticky; top: 0; z-index: 10; background-color: #F8FAFC;">
+                        <tr>
+                            <th class="whitespace-nowrap">KODE</th>
+                            <th>PEMESAN & WHATSAPP</th>
+                            <th>LAPANGAN</th>
+                            <th class="whitespace-nowrap">TANGGAL & JAM MAIN</th>
+                            <th>STATUS</th>
+                            <th class="whitespace-nowrap">TOTAL</th>
+                            <th class="text-end" style="min-width: 170px;">AKSI</th>
+                        </tr>
+                    </thead>
                 <tbody class="small">
                     @forelse($recentReservations as $rsv)
                         @php
@@ -479,10 +605,17 @@
                             $indoMonthsShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
                             $rDate = \Carbon\Carbon::parse($rsv->reservation_date);
                             $isToday = $rDate->isToday();
+                            $dateYmd = $rDate->format('Y-m-d');
                             $dateStr = $indoDaysShort[$rDate->dayOfWeek] . ', ' . $rDate->day . ' ' . $indoMonthsShort[$rDate->month] . ' ' . $rDate->year;
                             $timeStr = \Carbon\Carbon::parse($rsv->start_time)->format('H:i') . ' - ' . \Carbon\Carbon::parse($rsv->end_time)->format('H:i') . ' WIB';
+                            $normalizedStatus = in_array(strtolower($rsv->status), ['confirmed', 'paid', 'lunas']) ? 'confirmed' : (strtolower($rsv->status) === 'cancelled' ? 'cancelled' : 'pending');
+                            $searchKeywords = strtolower($rsv->code . ' ' . $cName . ' ' . $cPhone);
                         @endphp
-                        <tr class="rsv-row-item" data-today="{{ $isToday ? '1' : '0' }}">
+                        <tr class="rsv-row-item"
+                            data-today="{{ $isToday ? '1' : '0' }}"
+                            data-status="{{ $normalizedStatus }}"
+                            data-date="{{ $dateYmd }}"
+                            data-search="{{ e($searchKeywords) }}">
                             <td>
                                 <strong class="font-monospace text-dark">{{ $rsv->code }}</strong>
                             </td>
@@ -502,7 +635,7 @@
                             </td>
                             <td>
                                 <div class="fw-semibold text-dark">{{ $dateStr }}</div>
-                                <div class="text-muted" style="font-size: 0.75rem;">{{ $timeStr }} ({{ $rsv->duration_hours }} Jam)</div>
+                                <div class="text-muted" style="font-size: 0.75rem;">{{ $timeStr }} ({{ $rsv->formatted_duration }} Jam)</div>
                             </td>
                             <td>
                                 @if($rsv->status === 'confirmed')
@@ -523,26 +656,21 @@
                                 <strong class="text-dark">Rp {{ number_format($rsv->total_price, 0, ',', '.') }}</strong>
                             </td>
                             <td class="text-end">
-                                <div class="d-inline-flex gap-1 align-items-center">
+                                <div class="d-inline-flex gap-1.5 align-items-center flex-shrink-0">
                                     @if($rsv->status === 'pending')
-                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi Lunas {{ $rsv->code }}?')">
+                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi Lunas pesanan {{ $rsv->code }}?')">
                                             @csrf
                                             <input type="hidden" name="status" value="confirmed">
-                                            <button type="submit" class="btn btn-sm btn-success py-0.5 px-2 fw-semibold" title="Konfirmasi Lunas">
+                                            <button type="submit" class="btn btn-sm btn-success p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Konfirmasi Lunas">
                                                 <i class="bi bi-check-lg"></i>
                                             </button>
                                         </form>
-                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }}?')">
-                                            @csrf
-                                            <input type="hidden" name="status" value="cancelled">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0.5 px-1.5" title="Batalkan">
-                                                <i class="bi bi-x-lg"></i>
-                                            </button>
-                                        </form>
                                     @endif
+
                                     <button type="button" 
-                                            class="btn btn-sm btn-outline-warning text-dark py-0.5 px-2" 
-                                            title="Edit / Reschedule Jadwal"
+                                            class="p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 hover:bg-amber-100 btn-icon-sm" 
+                                            style="background-color: #FFFBEB; border-color: #FDE68A; color: #D97706; border-radius: 0.5rem;"
+                                            title="Edit / Ganti Jadwal"
                                             data-id="{{ $rsv->id }}"
                                             data-code="{{ $rsv->code }}"
                                             data-name="{{ $cName }}"
@@ -555,14 +683,30 @@
                                             data-total="{{ (int)$rsv->total_price }}"
                                             data-notes="{{ $rsv->notes ?? '' }}"
                                             onclick="openRescheduleModal(this)">
-                                        <i class="bi bi-pencil-square text-warning-emphasis"></i>
+                                        <i class="bi bi-pencil-square"></i>
                                     </button>
-                                    <a href="{{ route('reservations.ticket', $rsv->id) }}?code={{ $rsv->code }}" class="btn btn-sm btn-outline-secondary py-0.5 px-2" target="_blank" title="Cetak Tiket/Struk">
-                                        <i class="bi bi-printer"></i>
+
+                                    @if($rsv->status !== 'cancelled')
+                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }}? Slot jam akan dibuka kembali dan tidak dihitung ke pendapatan.')">
+                                            @csrf
+                                            <input type="hidden" name="status" value="cancelled">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Batalkan Jadwal">
+                                                <i class="bi bi-x-circle"></i>
+                                            </button>
+                                        </form>
+                                    @endif
+
+                                    <a href="{{ route('reservations.ticket', $rsv->id) }}?code={{ $rsv->code }}" class="btn btn-sm btn-outline-secondary p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" target="_blank" title="Lihat E-Tiket">
+                                        <i class="bi bi-ticket-detailed"></i>
                                     </a>
-                                    <a href="{{ route('admin.reservations.show', $rsv->id) }}" class="btn btn-sm btn-outline-primary py-0.5 px-2" title="Detail">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
+
+                                    <form action="{{ route('admin.reservations.destroy', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('YAKIN HAPUS PERMANEN pesanan {{ $rsv->code }} ({{ $cName }})? Data yang dihapus tidak dapat dipulihkan.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Hapus Permanen">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
                                 </div>
                             </td>
                         </tr>
@@ -573,6 +717,122 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        <!-- Tampilan Kartu Ringkas 2 Baris (< 992px / HP & Half-screen) -->
+        <div class="d-block d-lg-none block lg:hidden divide-y divide-slate-100" id="reservationsMobileList">
+            @forelse($recentReservations as $rsv)
+                @php
+                    $cName = trim($rsv->customer_name ?? '');
+                    if (empty($cName) || strcasecmp($cName, 'admin') === 0) {
+                        $cName = ($rsv->user && !$rsv->user->isAdmin() && strcasecmp($rsv->user->name, 'admin') !== 0) ? $rsv->user->name : 'Pelanggan Tamu';
+                    }
+                    $cPhone = trim($rsv->customer_phone ?? '');
+                    if (empty($cPhone) || $cPhone === '-') {
+                        $cPhone = ($rsv->user && !$rsv->user->isAdmin()) ? ($rsv->user->phone ?? '-') : '-';
+                    }
+                    $cleanPhone = preg_replace('/[^0-9]/', '', $cPhone);
+
+                    $indoDaysShort = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+                    $indoMonthsShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+                    $rDate = \Carbon\Carbon::parse($rsv->reservation_date);
+                    $isToday = $rDate->isToday();
+                    $dateYmd = $rDate->format('Y-m-d');
+                    $dateShort = $indoDaysShort[$rDate->dayOfWeek] . ', ' . $rDate->day . ' ' . $indoMonthsShort[$rDate->month];
+                    $timeShort = \Carbon\Carbon::parse($rsv->start_time)->format('H:i') . '-' . \Carbon\Carbon::parse($rsv->end_time)->format('H:i');
+                    $normalizedStatus = in_array(strtolower($rsv->status), ['confirmed', 'paid', 'lunas']) ? 'confirmed' : (strtolower($rsv->status) === 'cancelled' ? 'cancelled' : 'pending');
+                    $searchKeywords = strtolower($rsv->code . ' ' . $cName . ' ' . $cPhone);
+                @endphp
+                <div class="p-3 space-y-1.5 bg-white border-bottom rsv-card-item"
+                     data-today="{{ $isToday ? '1' : '0' }}"
+                     data-status="{{ $normalizedStatus }}"
+                     data-date="{{ $dateYmd }}"
+                     data-search="{{ e($searchKeywords) }}">
+                    <!-- Baris 1: Nama Pemesan + WA hijau kecil di kiri, Badge Status di kanan -->
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1.5">
+                        <div class="d-flex align-items-center gap-2 min-w-0 flex-wrap">
+                            <span class="font-semibold text-sm text-slate-800 fw-semibold text-dark text-truncate" style="max-width: 150px;">{{ $cName }}</span>
+                            @if($cleanPhone)
+                                <a href="https://wa.me/{{ $cleanPhone }}" target="_blank" rel="noopener noreferrer" class="text-success text-decoration-none fw-semibold" style="font-size: 0.72rem;">
+                                    <i class="bi bi-whatsapp"></i> {{ $cPhone }}
+                                </a>
+                            @endif
+                        </div>
+                        <div class="flex-shrink-0">
+                            @if($rsv->status === 'confirmed')
+                                <span class="badge bg-success-subtle text-success border border-success-subtle py-0.5 px-2" style="font-size: 0.7rem;">Lunas</span>
+                            @elseif($rsv->status === 'cancelled')
+                                <span class="badge bg-danger-subtle text-danger border border-danger py-0.5 px-2" style="font-size: 0.7rem;">Batal</span>
+                            @else
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-0.5 px-2" style="font-size: 0.7rem;">Menunggu</span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- Baris 2: Jadwal 1 baris, Nominal, dan Deretan Ikon Aksi Kecil (w-7 h-7) -->
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2 min-w-0 overflow-hidden">
+                            <span class="text-xs text-slate-600 text-muted whitespace-nowrap text-truncate" style="font-size: 0.75rem;">
+                                {{ $rsv->field->name }} • {{ $dateShort }} • {{ $timeShort }}
+                            </span>
+                            <span class="font-bold text-xs text-emerald-700 fw-bold text-success whitespace-nowrap" style="font-size: 0.75rem;">
+                                Rp {{ number_format($rsv->total_price, 0, ',', '.') }}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0 d-inline-flex align-items-center gap-1 flex-shrink-0">
+                            @if($rsv->status === 'pending')
+                                <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi Lunas {{ $rsv->code }}?')">
+                                    @csrf
+                                    <input type="hidden" name="status" value="confirmed">
+                                    <button type="submit" class="btn btn-sm btn-success p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Konfirmasi Lunas">
+                                        <i class="bi bi-check-lg" style="font-size: 0.78rem;"></i>
+                                    </button>
+                                </form>
+                            @endif
+                            <button type="button" 
+                                    class="p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 hover:bg-amber-100 btn-icon-sm"
+                                    style="background-color: #FFFBEB; border-color: #FDE68A; color: #D97706; border-radius: 0.5rem;"
+                                    title="Edit / Ganti Jadwal"
+                                    data-id="{{ $rsv->id }}"
+                                    data-code="{{ $rsv->code }}"
+                                    data-name="{{ $cName }}"
+                                    data-phone="{{ $cPhone !== '-' ? $cPhone : '' }}"
+                                    data-field-id="{{ $rsv->field_id }}"
+                                    data-date="{{ \Carbon\Carbon::parse($rsv->reservation_date)->format('Y-m-d') }}"
+                                    data-start="{{ \Carbon\Carbon::parse($rsv->start_time)->format('H:i') }}"
+                                    data-duration="{{ $rsv->duration_hours ?: $rsv->calculateDuration() }}"
+                                    data-status="{{ $rsv->status }}"
+                                    data-total="{{ (int)$rsv->total_price }}"
+                                    data-notes="{{ $rsv->notes ?? '' }}"
+                                    onclick="openRescheduleModal(this)">
+                                <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
+                            </button>
+                            @if($rsv->status !== 'cancelled')
+                                <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }}?')">
+                                    @csrf
+                                    <input type="hidden" name="status" value="cancelled">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Batalkan Jadwal">
+                                        <i class="bi bi-x-circle" style="font-size: 0.78rem;"></i>
+                                    </button>
+                                </form>
+                            @endif
+                            <a href="{{ route('reservations.ticket', $rsv->id) }}?code={{ $rsv->code }}" target="_blank" class="btn btn-sm btn-outline-secondary p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Lihat E-Tiket">
+                                <i class="bi bi-ticket-detailed" style="font-size: 0.78rem;"></i>
+                            </a>
+                            <form action="{{ route('admin.reservations.destroy', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('YAKIN HAPUS PERMANEN {{ $rsv->code }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Hapus Permanen">
+                                    <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="text-center text-muted py-4 small">Belum ada data reservasi tercatat.</div>
+            @endforelse
+        </div>
         </div>
     </div>
 
@@ -711,25 +971,14 @@
                                 <label for="edit_start_time" class="form-label small fw-bold text-dark mb-1">
                                     <i class="bi bi-clock text-success me-1"></i> Jam Mulai Main <span class="text-danger">*</span>
                                 </label>
-                                <select name="start_time" id="edit_start_time" class="form-select fw-semibold" required onchange="calculateRescheduleTotal()">
-                                    @for($hour = 8; $hour <= 22; $hour++)
-                                        @php $hStr = str_pad($hour, 2, '0', STR_PAD_LEFT) . ':00'; @endphp
-                                        <option value="{{ $hStr }}">{{ $hStr }} WIB</option>
-                                    @endfor
-                                </select>
+                                <input type="time" name="start_time" id="edit_start_time" class="form-control fw-semibold" step="60" min="08:00" max="22:30" required oninput="calculateRescheduleTotal()" onchange="calculateRescheduleTotal()">
                             </div>
 
                             <div class="col-md-6">
                                 <label for="edit_duration_hours" class="form-label small fw-bold text-dark mb-1">
                                     <i class="bi bi-hourglass-split text-success me-1"></i> Durasi Jam Bermain <span class="text-danger">*</span>
                                 </label>
-                                <select name="duration_hours" id="edit_duration_hours" class="form-select fw-semibold" required onchange="calculateRescheduleTotal()">
-                                    <option value="1">1 Jam</option>
-                                    <option value="2">2 Jam</option>
-                                    <option value="3">3 Jam</option>
-                                    <option value="4">4 Jam</option>
-                                    <option value="5">5 Jam</option>
-                                </select>
+                                <input type="number" name="duration_hours" id="edit_duration_hours" class="form-control fw-semibold" min="0.5" max="12" step="any" placeholder="Contoh: 1, 1.5, 2" required oninput="calculateRescheduleTotal()" onchange="calculateRescheduleTotal()">
                             </div>
 
                             <!-- Status Pembayaran & Estimasi Baru -->
@@ -773,6 +1022,85 @@
                         </button>
                         <button type="submit" class="btn btn-primary btn-sm px-4 fw-bold shadow-sm d-flex align-items-center gap-1.5">
                             <i class="bi bi-check-circle-fill"></i> Simpan Perubahan Jadwal
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pengaturan Venue & Tarif Dinamis -->
+    <div class="modal fade" id="venueSettingsModal" tabindex="-1" aria-labelledby="venueSettingsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-light border-bottom py-3">
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark mb-0" id="venueSettingsModalLabel">
+                            <i class="bi bi-gear-fill text-success me-1.5"></i> Pengaturan Venue, Batas Bayar & Tarif Dinamis
+                        </h5>
+                        <small class="text-muted">Perubahan akan langsung berlaku di seluruh halaman pelanggan & admin.</small>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form action="{{ route('admin.settings.update') }}" method="POST">
+                    @csrf
+                    <div class="modal-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-dark">Nama Venue *</label>
+                                <input type="text" name="venue_name" class="form-control" value="{{ $venueSettings['venue_name'] ?? 'SM Sport Center' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-dark">Jam Operasional *</label>
+                                <input type="text" name="venue_hours" class="form-control" value="{{ $venueSettings['venue_hours'] ?? '08:00 - 23:00 WIB' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-dark">Alamat Singkat (Beranda) *</label>
+                                <input type="text" name="venue_short_address" class="form-control" value="{{ $venueSettings['venue_short_address'] ?? 'Jati Padang, Pasar Minggu, Jakarta Selatan' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold text-dark">Alamat Lengkap (Footer) *</label>
+                                <input type="text" name="venue_address" class="form-control" value="{{ $venueSettings['venue_address'] ?? 'Jati Padang, RT/RW 006/003, Pasar Minggu, Jakarta Selatan' }}" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-dark">No. WA Admin (Format 628...) *</label>
+                                <input type="text" name="admin_whatsapp" class="form-control" value="{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-dark">Tampilan No. WA *</label>
+                                <input type="text" name="admin_whatsapp_display" class="form-control" value="{{ $venueSettings['admin_whatsapp_display'] ?? '0813-8466-5386' }}" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-dark">Batas Waktu Bayar (Menit) *</label>
+                                <input type="number" name="payment_expiry_minutes" class="form-control" min="5" max="1440" value="{{ $venueSettings['payment_expiry_minutes'] ?? '60' }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-dark">Link Google Maps *</label>
+                                <input type="url" name="maps_url" class="form-control" value="{{ $venueSettings['maps_url'] ?? 'https://www.google.com/maps/search/?api=1&query=Jati+Padang+Pasar+Minggu+Jakarta+Selatan' }}" required>
+                            </div>
+                            <div class="col-12"><hr class="my-1"></div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-dark">Jam Malam Mulai (WIB)</label>
+                                <input type="number" name="peak_hour_start" class="form-control" min="8" max="22" value="{{ $venueSettings['peak_hour_start'] ?? '18' }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-dark">Tambahan Malam Futsal (Rp)</label>
+                                <input type="number" name="futsal_peak_surcharge" class="form-control" min="0" step="5000" value="{{ $venueSettings['futsal_peak_surcharge'] ?? '0' }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-dark">Tambahan Malam Badminton (Rp)</label>
+                                <input type="number" name="badminton_peak_surcharge" class="form-control" min="0" step="5000" value="{{ $venueSettings['badminton_peak_surcharge'] ?? '0' }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-dark">Tambahan Weekend (Rp)</label>
+                                <input type="number" name="weekend_surcharge" class="form-control" min="0" step="5000" value="{{ $venueSettings['weekend_surcharge'] ?? '0' }}" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light border-top py-2.5 px-4">
+                        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-success btn-sm px-4 fw-bold shadow-sm">
+                            <i class="bi bi-check-circle-fill me-1"></i> Simpan Pengaturan
                         </button>
                     </div>
                 </form>
@@ -880,14 +1208,75 @@
     color: #94A3B8;
     opacity: 0.75;
 }
+.header-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.kpi-grid-5 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+@media (min-width: 640px) {
+    .kpi-grid-5 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (min-width: 992px) {
+    .kpi-grid-5 {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}
+.rsv-scroll-container {
+    max-height: 380px;
+    overflow-y: auto;
+    border: 1px solid #E2E8F0;
+    border-radius: 0.75rem;
+}
+.btn-icon-sm {
+    width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+}
 </style>
 
 @push('scripts')
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    // 1. Tab filter untuk daftar reservasi
+    // 1. Pencarian & Filter Terpadu untuk Daftar Reservasi
     const filterButtons = document.querySelectorAll('.rsv-tab-btn');
     const tableRows = document.querySelectorAll('.rsv-row-item');
+    const mobileCards = document.querySelectorAll('.rsv-card-item');
+    const searchInput = document.getElementById('rsvSearchInput');
+    const statusFilter = document.getElementById('rsvStatusFilter');
+    const dateFilter = document.getElementById('rsvDateFilter');
+    const resetBtn = document.getElementById('rsvResetFilterBtn');
+    let activeTabFilter = 'all';
+
+    function applyReservationFilters() {
+        const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        const statusVal = statusFilter ? statusFilter.value : 'all';
+        const dateVal = dateFilter ? dateFilter.value : '';
+
+        const matchItem = (el) => {
+            const isToday = el.dataset.today === '1';
+            const rowStatus = el.dataset.status || '';
+            const rowDate = el.dataset.date || '';
+            const rowSearch = el.dataset.search || '';
+
+            const matchTab = (activeTabFilter === 'all') || (activeTabFilter === 'today' && isToday);
+            const matchSearch = (!query) || rowSearch.includes(query);
+            const matchStatus = (statusVal === 'all') || (rowStatus === statusVal);
+            const matchDate = (!dateVal) || (rowDate === dateVal);
+
+            el.style.display = (matchTab && matchSearch && matchStatus && matchDate) ? '' : 'none';
+        };
+
+        tableRows.forEach(matchItem);
+        mobileCards.forEach(matchItem);
+    }
 
     filterButtons.forEach(btn => {
         btn.addEventListener('click', function () {
@@ -897,18 +1286,27 @@ document.addEventListener('DOMContentLoaded', function () {
                 b.classList.add('btn-outline-secondary');
             });
             this.classList.add('active');
-
-            const filterType = this.dataset.filter;
-            tableRows.forEach(row => {
-                const isToday = row.dataset.today === '1';
-                if (filterType === 'all' || (filterType === 'today' && isToday)) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
-                }
-            });
+            activeTabFilter = this.dataset.filter || 'all';
+            applyReservationFilters();
         });
     });
+
+    if (searchInput) searchInput.addEventListener('input', applyReservationFilters);
+    if (statusFilter) statusFilter.addEventListener('change', applyReservationFilters);
+    if (dateFilter) dateFilter.addEventListener('change', applyReservationFilters);
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            if (searchInput) searchInput.value = '';
+            if (statusFilter) statusFilter.value = 'all';
+            if (dateFilter) dateFilter.value = '';
+            activeTabFilter = 'all';
+            filterButtons.forEach(b => {
+                b.classList.remove('active');
+                if (b.dataset.filter === 'all') b.classList.add('active');
+            });
+            applyReservationFilters();
+        });
+    }
 
     // 2. Inisialisasi Tooltip Bootstrap untuk setiap slot
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
@@ -916,6 +1314,130 @@ document.addEventListener('DOMContentLoaded', function () {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
 });
+
+// Export Excel 2 Sheet Sinkron dengan Dashboard Admin
+function exportDashboardExcel() {
+    if (typeof XLSX === 'undefined') {
+        alert('Library Export Excel sedang dimuat, silakan coba beberapa saat lagi.');
+        return;
+    }
+
+    const reservations = @json($exportReservations ?? []);
+    const summaryByField = @json($exportSummaryByField ?? []);
+    const monthLabel = @json(($selectedMonthName ?? '') . ' ' . ($selectedYear ?? ''));
+    const monthlyRevenue = {{ (float) ($monthlyRevenue ?? 0) }};
+
+    const formatRupiah = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+
+    // Sheet 1: Rekap_Reservasi
+    const sheet1Rows = [
+        [
+            'Kode Booking',
+            'Tanggal Main',
+            'Nama Pemesan',
+            'No. WhatsApp',
+            'Lapangan',
+            'Kategori',
+            'Jam Main',
+            'Durasi (Jam)',
+            'Tarif/Jam',
+            'Total Tagihan',
+            'Status Bayar'
+        ]
+    ];
+
+    let totalPaidDuration = 0;
+    let totalPaidRevenue = 0;
+
+    reservations.forEach(item => {
+        if (item.is_paid) {
+            totalPaidDuration += Number(item.duration || 0);
+            totalPaidRevenue += Number(item.total_price || 0);
+        }
+        sheet1Rows.push([
+            item.code,
+            item.date,
+            item.customer_name,
+            item.customer_phone,
+            item.field_name,
+            item.category,
+            item.time_range,
+            Number(item.duration || 0),
+            formatRupiah(item.rate),
+            formatRupiah(item.total_price),
+            item.status
+        ]);
+    });
+
+    sheet1Rows.push([
+        'TOTAL KESELURUHAN (LUNAS)',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        totalPaidDuration,
+        '',
+        formatRupiah(monthlyRevenue),
+        'Lunas'
+    ]);
+
+    const ws1 = XLSX.utils.aoa_to_sheet(sheet1Rows);
+    ws1['!cols'] = [
+        { wch: 18 }, { wch: 14 }, { wch: 22 }, { wch: 16 },
+        { wch: 15 }, { wch: 12 }, { wch: 18 }, { wch: 13 },
+        { wch: 15 }, { wch: 18 }, { wch: 16 }
+    ];
+
+    // Sheet 2: Ringkasan_Omzet
+    const sheet2Rows = [
+        [
+            'Lapangan',
+            'Kategori',
+            'Jumlah Sesi Lunas',
+            'Total Jam Terpakai',
+            'Total Pendapatan Lunas'
+        ]
+    ];
+
+    let sumSessions = 0;
+    let sumHours = 0;
+    let sumFieldRevenue = 0;
+
+    summaryByField.forEach(f => {
+        sumSessions += Number(f.paid_sessions || 0);
+        sumHours += Number(f.total_hours || 0);
+        sumFieldRevenue += Number(f.total_revenue || 0);
+        sheet2Rows.push([
+            f.field_name,
+            f.category,
+            Number(f.paid_sessions || 0),
+            Number(f.total_hours || 0),
+            formatRupiah(f.total_revenue)
+        ]);
+    });
+
+    sheet2Rows.push([
+        'TOTAL KESELURUHAN',
+        '',
+        sumSessions,
+        sumHours,
+        formatRupiah(sumFieldRevenue)
+    ]);
+
+    const ws2 = XLSX.utils.aoa_to_sheet(sheet2Rows);
+    ws2['!cols'] = [
+        { wch: 18 }, { wch: 14 }, { wch: 20 }, { wch: 20 }, { wch: 24 }
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws1, 'Rekap_Reservasi');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Ringkasan_Omzet');
+
+    const safeFileName = 'Laporan_SM_Sport_' + monthLabel.replace(/\s+/g, '_') + '.xlsx';
+    XLSX.writeFile(wb, safeFileName);
+}
 
 // 3. Fungsi Tampilkan Modal Rincian Booking Slot
 function showSlotDetail(code, customer, phone, field, dateStr, timeStr, status, price, resId, resStatus, notes) {
@@ -991,14 +1513,15 @@ function openRescheduleModal(btn) {
     document.getElementById('edit_field_id').value = fieldId;
     document.getElementById('edit_reservation_date').value = date;
     
-    // Normalisasi jam mulai ke format HH:00
-    let startHour = '08:00';
+    // Normalisasi jam mulai ke format HH:MM
+    let startTime = '08:00';
     if (start) {
         const parts = start.split(':');
         const h = parseInt(parts[0], 10);
-        startHour = (h < 10 ? '0' : '') + h + ':00';
+        const m = parseInt(parts[1] || '0', 10);
+        startTime = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     }
-    document.getElementById('edit_start_time').value = startHour;
+    document.getElementById('edit_start_time').value = startTime;
     document.getElementById('edit_duration_hours').value = duration || '1';
     document.getElementById('edit_status').value = status || 'confirmed';
     document.getElementById('edit_notes').value = notes || '';
@@ -1016,21 +1539,25 @@ function calculateRescheduleTotal() {
     const selectedOption = fieldSelect ? fieldSelect.options[fieldSelect.selectedIndex] : null;
     const pricePerHour = selectedOption ? parseFloat(selectedOption.getAttribute('data-price') || 0) : 0;
     
-    const durationSelect = document.getElementById('edit_duration_hours');
-    const duration = parseInt(durationSelect ? durationSelect.value : 1, 10) || 1;
+    const durationInput = document.getElementById('edit_duration_hours');
+    const duration = Math.max(0.5, parseFloat(durationInput ? durationInput.value : 1) || 1);
 
-    const startTimeSelect = document.getElementById('edit_start_time');
-    const startVal = startTimeSelect ? (startTimeSelect.value || '08:00') : '08:00';
-    const startHourInt = parseInt(startVal.split(':')[0], 10) || 8;
-    const endHourInt = startHourInt + duration;
-    const endHourStr = (endHourInt < 10 ? '0' : '') + endHourInt + ':00';
+    const startTimeInput = document.getElementById('edit_start_time');
+    const startVal = startTimeInput ? (startTimeInput.value || '08:00') : '08:00';
+    const startParts = startVal.split(':');
+    const startH = parseInt(startParts[0], 10) || 8;
+    const startM = parseInt(startParts[1] || '0', 10) || 0;
+    const endTotalMinutes = (startH * 60) + startM + Math.round(duration * 60);
+    const endH = Math.floor(endTotalMinutes / 60);
+    const endM = endTotalMinutes % 60;
+    const endStr = (endH < 10 ? '0' : '') + endH + ':' + (endM < 10 ? '0' : '') + endM;
 
-    const total = pricePerHour * duration;
+    const total = Math.round(pricePerHour * duration);
 
     const timeLabel = document.getElementById('edit_time_range_label');
     const priceLabel = document.getElementById('edit_total_price_label');
     if (timeLabel) {
-        timeLabel.textContent = startVal + ' - ' + endHourStr + ' WIB (' + duration + ' Jam)';
+        timeLabel.textContent = startVal + ' - ' + endStr + ' WIB (' + duration + ' Jam)';
     }
     if (priceLabel) {
         priceLabel.textContent = 'Rp ' + total.toLocaleString('id-ID');

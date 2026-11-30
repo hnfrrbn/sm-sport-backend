@@ -2108,7 +2108,6 @@
         .text-light {
             color: rgba(255,255,255,0.88) !important;
         }
-        }
 
         .badge-capsule,
         .btn-pill {
@@ -3787,6 +3786,7 @@ select {
         .pricing-card,
         .contact-card {
             background: rgba(8, 16, 36, 0.95) !important;
+        }
 
 .table-striped tbody tr:nth-of-type(odd) {
     background-color: rgba(255,255,255,0.02) !important;
@@ -4337,5 +4337,29 @@ h1, h2, h3, h4, h5, h6 {
     font-size: 0.98rem !important;
     line-height: 1.8 !important;
     padding: 1.25rem 1.5rem !important;
+}
+
+/* Grid Kotak Slot Jam Pemesanan Pelanggan */
+.slot-jam-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+}
+@media (min-width: 640px) {
+    .slot-jam-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    }
+}
+.slot-jam-btn {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-height: 60px !important;
+    padding: 8px 6px !important;
+    border-radius: 12px !important;
+    text-align: center !important;
 }
 

@@ -3,41 +3,18 @@
 @section('title', 'Pilih Jadwal & Pesan Lapangan - SM Sport Center')
 
 @section('content')
-<div class="container py-3">
+<div class="container overflow-x-hidden max-w-6xl mx-auto px-4 sm:px-6 py-3 pb-28" style="max-width: 72rem; margin-left: auto; margin-right: auto; padding-bottom: 7rem !important;">
 
     <!-- Header & Tombol Kembali -->
-    <div class="mb-3">
-        <a href="{{ route('home') }}" class="btn btn-outline-secondary btn-sm mb-1.5">
-            <i class="bi bi-arrow-left me-1"></i> Kembali ke Beranda
+    <div class="mb-4">
+        <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium shadow-2xs mb-3 text-decoration-none">
+            <svg class="w-3.5 h-3.5" style="width: 14px; height: 14px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
+            <span>Kembali ke Beranda</span>
         </a>
-        <h1 class="h4 fw-bold text-dark mb-0">Pilih Jadwal & Pesan Lapangan</h1>
-        <p class="text-muted small mb-0">Pemesanan instan tanpa perlu mendaftar akun.</p>
-    </div>
-
-    <!-- Stepper 3 Langkah Bersih -->
-    <div class="card border-0 mb-4 shadow-sm" style="background: #F0FDF4; border: 1px solid #DCFCE7 !important;">
-        <div class="card-body py-2.5 px-3 px-sm-4">
-            <div class="row text-center g-2 align-items-center">
-                <div class="col-4">
-                    <div class="d-flex align-items-center justify-content-center gap-1.5">
-                        <span class="badge bg-success text-white rounded-circle p-1 d-inline-flex align-items-center justify-content-center" style="width: 22px; height: 22px; font-size: 0.72rem;">1</span>
-                        <strong class="text-success small">1. Jadwal</strong>
-                    </div>
-                </div>
-                <div class="col-4 border-start border-end">
-                    <div class="d-flex align-items-center justify-content-center gap-1.5">
-                        <span class="badge bg-secondary-subtle text-muted rounded-circle p-1 d-inline-flex align-items-center justify-content-center border" style="width: 22px; height: 22px; font-size: 0.72rem;">2</span>
-                        <span class="text-muted small">2. Data Diri</span>
-                    </div>
-                </div>
-                <div class="col-4">
-                    <div class="d-flex align-items-center justify-content-center gap-1.5 text-muted">
-                        <span class="badge bg-secondary-subtle text-muted rounded-circle p-1 d-inline-flex align-items-center justify-content-center border" style="width: 22px; height: 22px; font-size: 0.72rem;">3</span>
-                        <span class="small">3. Bayar via WA</span>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <h1 class="h4 fw-bold text-dark mb-1">Booking Lapangan</h1>
+        <p class="text-muted small mb-0">Pilih lapangan, tanggal, dan jam main.</p>
     </div>
 
     @if($errors->any())
@@ -54,28 +31,25 @@
         </div>
     @endif
 
-    <form action="{{ route('reservations.store') }}" method="POST" id="bookingForm">
+    <form action="{{ route('reservations.store') }}" method="POST" id="bookingForm" autocomplete="off">
         @csrf
         <input type="hidden" name="start_time" id="hiddenStartTime" value="{{ old('start_time') }}">
         <input type="hidden" name="end_time" id="hiddenEndTime" value="{{ old('end_time') }}">
 
         <div class="row g-4">
             <!-- Kolom Kiri: Langkah 1 & Langkah 2 -->
-            <div class="col-lg-7 col-xl-8">
+            <div class="col-lg-7 col-xl-8 min-w-0">
 
-                <!-- LANGKAH 1: PILIH LAPANGAN & TANGGAL HORIZONTAL ALA AYO -->
-                <div class="card mb-4 shadow-sm border bg-white" id="stepPilihJadwal">
+                <!-- LANGKAH 1: PILIH JADWAL -->
+                <div class="card mb-4 shadow-sm border border-slate-200 bg-white scroll-mt-20 transition-all duration-200 ease-out" id="stepPilihJadwal">
                     <div class="card-header bg-white border-bottom py-3">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 22px; height: 22px; font-size: 0.72rem;">1</span>
-                            <h2 class="h6 fw-bold mb-0 text-dark">Langkah 1: Tentukan Lapangan, Tanggal & Jam Main</h2>
-                        </div>
+                        <h2 class="h6 fw-bold mb-0 text-dark">1. Pilih Jadwal</h2>
                     </div>
                     <div class="card-body p-3 p-md-4">
                         <!-- 1.1 Dropdown Pemilihan Lapangan -->
                         <div class="mb-3">
-                            <label for="fieldSelect" class="form-label small fw-bold text-dark mb-1">
-                                <i class="bi bi-geo-alt text-success me-1"></i> Pilih Lapangan:
+                            <label for="fieldSelect" class="form-label small fw-semibold text-dark mb-1">
+                                Pilih Lapangan
                             </label>
                             <select name="field_id" id="fieldSelect" class="form-select fw-semibold @error('field_id') is-invalid @enderror" required>
                                 @foreach($fields as $f)
@@ -90,14 +64,14 @@
                             </select>
                         </div>
 
-                        <!-- 1.2 Barisan Kotak Tanggal Horizontal ala AYO -->
+                        <!-- 1.2 Barisan Kotak Tanggal Horizontal -->
                         <div class="mb-4">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <label class="form-label small fw-bold text-dark mb-0">
-                                    <i class="bi bi-calendar3 text-success me-1"></i> Pilih Tanggal Bermain:
+                                <label class="form-label small fw-semibold text-dark mb-0">
+                                    Pilih Tanggal
                                 </label>
                                 <button type="button" class="btn btn-link btn-sm text-decoration-none text-success p-0 small fw-semibold" id="btnToggleDatePicker">
-                                    <i class="bi bi-calendar-event me-1"></i> Kalender Lengkap
+                                    Kalender Lengkap
                                 </button>
                             </div>
 
@@ -146,61 +120,53 @@
                             <input type="hidden" id="hiddenDateVal" value="{{ $initialDate }}">
                         </div>
 
-                        <!-- 1.3 Slot Jam Interaktif Ala AYO (08:00 - 23:00 WIB) -->
+                        <!-- 1.3 Grid Kotak Slot Jam (08:00 - 23:00 WIB) -->
                         <div class="mb-2">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 pb-2 border-bottom">
-                                <div>
-                                    <span class="fw-bold small text-dark d-block">Slot Jam (08:00 - 23:00 WIB)</span>
-                                    <small class="text-muted">Pilih 1 atau beberapa jam berurutan.</small>
-                                </div>
-                                <div class="d-flex align-items-center gap-2 mt-1 mt-sm-0">
-                                    <button type="button" id="btnResetSlots" class="btn btn-outline-danger btn-sm py-0 px-2 d-none" style="font-size: 0.75rem;">
-                                        Reset Jam
-                                    </button>
-                                    <div class="d-flex align-items-center gap-2 small text-muted flex-wrap" style="font-size: 0.75rem;">
-                                        <span class="d-inline-flex align-items-center gap-1">
-                                            <span style="width: 10px; height: 10px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 2px;"></span> Tersedia
-                                        </span>
-                                        <span class="d-inline-flex align-items-center gap-1">
-                                            <span style="width: 10px; height: 10px; background: #059669; border-radius: 2px;"></span> Terpilih
-                                        </span>
-                                        <span class="d-inline-flex align-items-center gap-1">
-                                            <span style="width: 10px; height: 10px; background: #2563EB; border-radius: 2px;"></span> Sedang Dimainkan
-                                        </span>
-                                        <span class="d-inline-flex align-items-center gap-1">
-                                            <span style="width: 10px; height: 10px; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 2px;"></span> Terisi
-                                        </span>
-                                        <span class="d-inline-flex align-items-center gap-1">
-                                            <span style="width: 10px; height: 10px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 2px;"></span> Menunggu Bayar
-                                        </span>
-                                        <span class="d-inline-flex align-items-center gap-1">
-                                            <span style="width: 10px; height: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 2px;"></span> Lewat
-                                        </span>
-                                    </div>
-                                </div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label small fw-semibold text-dark mb-0">Pilih Jam Main</label>
+                                <span class="text-xs text-slate-500">Operasional 08:00 – 23:00 WIB</span>
                             </div>
 
-                            <!-- Grid Kotak Kartu Kecil Slot Jam Ala AYO -->
-                            <div id="slotGridContainer" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-2.5 mb-2">
-                                <div class="col-12 text-center py-4 text-muted small">
-                                    <div class="spinner-border spinner-border-sm text-success me-2" role="status"></div>
-                                    Memuat ketersediaan slot jam...
+                            <!-- Legenda Status Pill (Menyamakan Admin Dashboard) -->
+                            <div class="flex flex-wrap items-center gap-2 mb-3.5 text-xs" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                                <span class="text-slate-500 font-semibold me-1">Status Slot:</span>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 border border-emerald-400 text-emerald-800 text-xs font-semibold" style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; padding: 4px 12px; border-radius: 9999px; background-color: #D1FAE5; border: 1px solid #34D399; color: #065F46;">
+                                    <i class="bi bi-plus-circle"></i> Hijau: Tersedia (Klik untuk Pilih)
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-700 text-white text-xs font-semibold" style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; padding: 4px 12px; border-radius: 9999px; background-color: #047857; color: #FFFFFF;">
+                                    <i class="bi bi-check-circle-fill"></i> Hijau Tua: Dipilih
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600 text-white text-xs font-semibold" style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; padding: 4px 12px; border-radius: 9999px; background-color: #2563EB; color: #FFFFFF;">
+                                    <i class="bi bi-play-circle-fill"></i> Biru: Sedang Dimainkan
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-semibold" style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; padding: 4px 12px; border-radius: 9999px; background-color: #DC2626; color: #FFFFFF;">
+                                    <i class="bi bi-lock-fill"></i> Merah: Terisi
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-900 text-xs font-semibold" style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; padding: 4px 12px; border-radius: 9999px; background-color: #FBBF24; color: #0F172A;">
+                                    <i class="bi bi-clock-history"></i> Oranye: Menunggu Bayar
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-200 text-slate-600 text-xs font-semibold" style="display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; padding: 4px 12px; border-radius: 9999px; background-color: #E2E8F0; color: #475569;">
+                                    <i class="bi bi-dash-circle"></i> Abu-abu: Jam Lewat
+                                </span>
+                            </div>
+
+                            <!-- Grid Kotak Slot Jam -->
+                            <div id="slotGridContainer" class="slot-jam-grid">
+                                <div class="col-span-full text-center py-4 text-xs text-slate-400">
+                                    Memuat jadwal slot...
                                 </div>
                             </div>
 
                             <!-- Alert Box Validasi Pemilihan Jam -->
-                            <div id="slotAlertBox" class="alert alert-warning py-2 px-3 small d-none mt-2 mb-0"></div>
+                            <div id="slotAlertBox" class="alert alert-danger py-2 px-3 small d-none mt-3 mb-0"></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- LANGKAH 2: DATA PEMESAN (GUEST TANPA LOGIN) -->
-                <div class="card mb-4 shadow-sm border bg-white" id="stepDataPemesan">
+                <!-- LANGKAH 2: DATA PEMESAN -->
+                <div class="card mb-4 shadow-sm border border-slate-200 bg-white scroll-mt-20 transition-all duration-200 ease-out" id="stepDataPemesan">
                     <div class="card-header bg-white border-bottom py-3">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 22px; height: 22px; font-size: 0.72rem;">2</span>
-                            <h2 class="h6 fw-bold mb-0 text-dark">Langkah 2: Data Pemesan (Tanpa Login)</h2>
-                        </div>
+                        <h2 class="h6 fw-bold mb-0 text-dark">2. Data Pemesan</h2>
                     </div>
                     <div class="card-body p-3 p-md-4">
                         @if(!auth()->check() || auth()->user()->isAdmin())
@@ -214,8 +180,8 @@
                             @endif
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <label for="customer_name" class="form-label small fw-bold text-dark mb-1">
-                                        Nama Lengkap Pelanggan <span class="text-danger">*</span>
+                                    <label for="customer_name" class="form-label small fw-semibold text-dark mb-1">
+                                        Nama Lengkap <span class="text-danger">*</span>
                                     </label>
                                     <input type="text" 
                                            name="customer_name" 
@@ -223,13 +189,13 @@
                                            class="form-control @error('customer_name') is-invalid @enderror" 
                                            placeholder="Contoh: Budi Santoso" 
                                            value="{{ old('customer_name') }}" 
+                                           autocomplete="new-password"
                                            required>
-                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Nama penanggung jawab saat main di lapangan.</small>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="customer_phone" class="form-label small fw-bold text-dark mb-1">
-                                        Nomor WhatsApp Aktif <span class="text-danger">*</span>
+                                    <label for="customer_phone" class="form-label small fw-semibold text-dark mb-1">
+                                        Nomor WhatsApp <span class="text-danger">*</span>
                                     </label>
                                     <input type="tel" 
                                            name="customer_phone" 
@@ -237,12 +203,12 @@
                                            class="form-control @error('customer_phone') is-invalid @enderror" 
                                            placeholder="Contoh: 081234567890" 
                                            value="{{ old('customer_phone') }}" 
+                                           autocomplete="new-password"
                                            required>
-                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Digunakan untuk konfirmasi jadwal & cek pesanan.</small>
                                 </div>
 
                                 <div class="col-12">
-                                    <label for="notes" class="form-label small fw-bold text-dark mb-1">
+                                    <label for="notes" class="form-label small fw-semibold text-dark mb-1">
                                         Catatan Tambahan (Opsional)
                                     </label>
                                     <input type="text" 
@@ -250,7 +216,8 @@
                                            id="notes" 
                                            class="form-control" 
                                            placeholder="Contoh: Sewa bola / rompi tim" 
-                                           value="{{ old('notes') }}">
+                                           value="{{ old('notes') }}"
+                                           autocomplete="off">
                                 </div>
                             </div>
                         @else
@@ -300,8 +267,8 @@
             </div>
 
             <!-- Kolom Kanan: Ringkasan Booking Desktop -->
-            <div class="col-lg-5 col-xl-4">
-                <div class="card shadow-sm border bg-white sticky-top" style="top: 80px; z-index: 1020;">
+            <div class="col-lg-5 col-xl-4 min-w-0">
+                <div class="card shadow-sm border border-slate-200 bg-white lg:sticky lg:top-20 scroll-mt-20 transition-all duration-200 ease-out" style="z-index: 1020;">
                     <div class="card-header bg-white border-bottom py-3">
                         <h2 class="h6 fw-bold mb-0 text-dark">
                             <i class="bi bi-receipt text-success me-1"></i> Ringkasan Pesanan
@@ -362,21 +329,21 @@
             </div>
         </div>
 
-        <!-- 4. STICKY BOTTOM BAR ALA AYO (OTOMATIS MUNCUL SAAT USER MEMILIH 1 ATAU LEBIH JAM) -->
-        <div id="stickyBottomBar" class="sticky-bottom-bar d-none">
-            <div class="container">
-                <div class="d-flex align-items-center justify-content-between gap-3">
-                    <div>
-                        <div class="small text-muted" id="stickyHourLabel">
+        <!-- 4. STICKY BOTTOM BAR ALA AYO (KHUSUS MOBILE, DISEMBUNYIKAN DI DESKTOP) -->
+        <div id="stickyBottomBar" class="sticky-bottom-bar block lg:hidden d-none">
+            <div class="container px-3">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-muted text-truncate text-xs sm:text-sm" style="font-size: 0.75rem;" id="stickyHourLabel">
                             <i class="bi bi-clock text-success me-1"></i> <span id="stickyHourText">0 Jam Terpilih</span>
                         </div>
                         <div class="d-flex align-items-baseline gap-1">
                             <span class="small text-muted d-none d-sm-inline">Total:</span>
-                            <span class="fs-5 fw-bolder text-success" id="stickyTotalPrice">Rp 0</span>
+                            <span class="fs-6 fs-sm-5 fw-bolder text-success" id="stickyTotalPrice">Rp 0</span>
                         </div>
                     </div>
-                    <div>
-                        <button type="button" class="btn btn-primary px-4 py-2.5 fw-bold shadow-sm" id="btnStickySubmit">
+                    <div class="flex-shrink-0">
+                        <button type="button" class="btn btn-primary btn-sm btn-sm-md px-3 px-sm-4 py-2 fw-bold shadow-sm text-xs sm:text-sm" id="btnStickySubmit" style="white-space: nowrap;">
                             Lanjut Pemesanan <i class="bi bi-arrow-right ms-1"></i>
                         </button>
                     </div>
@@ -414,7 +381,7 @@
         padding: 8px 6px;
         text-align: center;
         cursor: pointer;
-        transition: all 0.15s ease;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         color: #334155;
         display: flex;
         flex-direction: column;
@@ -597,6 +564,69 @@
     body.has-sticky-bar main {
         padding-bottom: 110px !important;
     }
+
+    /* Grid Kotak Slot Jam (3 kolom HP, 5 kolom Desktop) */
+    .slot-jam-grid {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
+    }
+    @media (min-width: 640px) {
+        .slot-jam-grid {
+            grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        }
+    }
+    .slot-jam-btn {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+        min-height: 60px !important;
+        padding: 8px 6px !important;
+        border-radius: 12px !important;
+        text-align: center !important;
+    }
+
+    /* Fallback warna eksplisit untuk 6 status kotak slot jam */
+    .slot-grid-btn.slot-available {
+        background-color: #ECFDF5 !important;
+        border: 2px solid #34D399 !important;
+        color: #064E3B !important;
+    }
+    .slot-grid-btn.slot-available:hover {
+        background-color: #D1FAE5 !important;
+    }
+    .slot-grid-btn.slot-selected {
+        background-color: #047857 !important;
+        border: 2px solid #065F46 !important;
+        color: #FFFFFF !important;
+    }
+    .slot-grid-btn.slot-booked {
+        background-color: #DC2626 !important;
+        border: 2px solid #B91C1C !important;
+        color: #FFFFFF !important;
+        opacity: 1 !important;
+    }
+    .slot-grid-btn.slot-pending {
+        background-color: #FBBF24 !important;
+        border: 2px solid #F59E0B !important;
+        color: #020617 !important;
+        opacity: 1 !important;
+    }
+    .slot-grid-btn.slot-inplay {
+        background-color: #2563EB !important;
+        border: 2px solid #1D4ED8 !important;
+        color: #FFFFFF !important;
+        opacity: 1 !important;
+    }
+    .slot-grid-btn.slot-past {
+        background-color: #F1F5F9 !important;
+        border: 1px solid #CBD5E1 !important;
+        color: #94A3B8 !important;
+        opacity: 1 !important;
+    }
 </style>
 @endpush
 
@@ -609,9 +639,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const dateButtons = document.querySelectorAll('.date-card-btn');
     const btnToggleDatePicker = document.getElementById('btnToggleDatePicker');
     const customDatePickerWrapper = document.getElementById('customDatePickerWrapper');
-    const slotGrid = document.getElementById('slotGridContainer');
-    const slotAlertBox = document.getElementById('slotAlertBox');
-
     // Summary Elements (Desktop)
     const summaryFieldName = document.getElementById('summaryFieldName');
     const summaryFieldType = document.getElementById('summaryFieldType');
@@ -633,12 +660,18 @@ document.addEventListener('DOMContentLoaded', function () {
     const hiddenStartTime = document.getElementById('hiddenStartTime');
     const hiddenEndTime = document.getElementById('hiddenEndTime');
     const btnSubmitBooking = document.getElementById('btnSubmitBooking');
-    const btnResetSlots = document.getElementById('btnResetSlots');
 
-    let availableSlots = [];
-    let selectedIndices = []; // array of indices e.g. [0, 1]
+    const slotGridContainer = document.getElementById('slotGridContainer');
+    const slotAlertBox = document.getElementById('slotAlertBox');
+
+    let hourlySlots = [];
+    let selectedHours = [];
+    const oldStart = "{{ old('start_time', '') }}";
+    const oldEnd = "{{ old('end_time', '') }}";
+    let initialOldRestored = false;
 
     const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+    const padHour = (h) => String(h).padStart(2, '0') + ':00';
 
     // Date Card Button Click
     dateButtons.forEach(btn => {
@@ -648,11 +681,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const pickedDate = this.dataset.date;
             dateInput.value = pickedDate;
             hiddenDateVal.value = pickedDate;
+            selectedHours = [];
             loadSchedule();
         });
     });
 
-    // Toggle Kalender Lengkap
     if (btnToggleDatePicker && customDatePickerWrapper) {
         btnToggleDatePicker.addEventListener('click', function () {
             customDatePickerWrapper.classList.toggle('d-none');
@@ -662,59 +695,25 @@ document.addEventListener('DOMContentLoaded', function () {
     if (dateInput) {
         dateInput.addEventListener('change', function () {
             hiddenDateVal.value = this.value;
-            // Sinkronkan tombol horizontal jika tanggal ada dalam 14 hari
             dateButtons.forEach(b => {
-                if (b.dataset.date === this.value) {
-                    b.classList.add('active');
-                } else {
-                    b.classList.remove('active');
-                }
+                b.classList.toggle('active', b.dataset.date === this.value);
             });
+            selectedHours = [];
             loadSchedule();
         });
     }
 
-    fieldSelect.addEventListener('change', loadSchedule);
-
-    function getDefaultSlots() {
-        const slots = [];
-        const dateVal = hiddenDateVal.value || (dateInput ? dateInput.value : '');
-        const todayStr = "{{ \Carbon\Carbon::now('Asia/Jakarta')->toDateString() }}";
-        const isToday = (dateVal === todayStr);
-        const isPastDate = (dateVal < todayStr);
-        const currentHour = {{ (int) \Carbon\Carbon::now('Asia/Jakarta')->format('H') }};
-
-        for (let h = 8; h < 23; h++) {
-            const startStr = String(h).padStart(2, '0') + ':00';
-            const endStr = String(h + 1).padStart(2, '0') + ':00';
-            let status = 'available';
-            if (isPastDate || (isToday && h <= currentHour)) {
-                status = 'past';
-            }
-            slots.push({
-                start: startStr,
-                end: endStr,
-                status: status
-            });
-        }
-        return slots;
-    }
+    fieldSelect.addEventListener('change', function () {
+        selectedHours = [];
+        loadSchedule();
+    });
 
     function loadSchedule() {
-        selectedIndices = [];
-        updateSummary();
-
         const fieldId = fieldSelect ? fieldSelect.value : '';
         const date = hiddenDateVal ? hiddenDateVal.value : (dateInput ? dateInput.value : '');
-
         if (!fieldId || !date) return;
 
-        slotGrid.innerHTML = `
-            <div class="col-12 text-center py-4 text-muted small">
-                <div class="spinner-border spinner-border-sm text-success me-2" role="status"></div>
-                Memuat ketersediaan slot jam...
-            </div>
-        `;
+        slotGridContainer.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-400">Memuat jadwal slot...</div>`;
 
         fetch(`{{ route('reservations.schedule') }}?field_id=${encodeURIComponent(fieldId)}&date=${encodeURIComponent(date)}`, {
             headers: {
@@ -724,134 +723,127 @@ document.addEventListener('DOMContentLoaded', function () {
         })
             .then(res => res.json())
             .then(data => {
-                if (data && data.slots && Array.isArray(data.slots) && data.slots.length > 0) {
-                    availableSlots = data.slots;
-                } else {
-                    availableSlots = getDefaultSlots();
+                hourlySlots = (data && Array.isArray(data.slots)) ? data.slots : [];
+
+                if (!initialOldRestored && oldStart && oldEnd) {
+                    initialOldRestored = true;
+                    const sH = parseInt(oldStart.split(':')[0], 10);
+                    const eH = parseInt(oldEnd.split(':')[0], 10);
+                    if (!isNaN(sH) && !isNaN(eH) && eH > sH) {
+                        const candidate = [];
+                        for (let h = sH; h < eH; h++) {
+                            const slotObj = hourlySlots.find(s => parseInt(s.start.split(':')[0], 10) === h);
+                            if (slotObj && slotObj.status === 'available') {
+                                candidate.push(h);
+                            }
+                        }
+                        if (candidate.length === (eH - sH)) {
+                            selectedHours = candidate;
+                        }
+                    }
                 }
-                renderSlots();
+
+                renderSlotGrid();
+                updateSummary();
             })
             .catch(err => {
-                console.error('Error fetching schedule slots:', err);
-                availableSlots = getDefaultSlots();
-                renderSlots();
+                console.error('Error fetching schedule:', err);
+                hourlySlots = [];
+                slotGridContainer.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-rose-500">Gagal memuat jadwal. Silakan muat ulang halaman.</div>`;
+                updateSummary();
             });
     }
 
-    function renderSlots() {
-        slotGrid.innerHTML = '';
-        slotAlertBox.classList.add('d-none');
-
-        if (availableSlots.length === 0) {
-            slotGrid.innerHTML = `<div class="col-12 text-muted small py-3">Tidak ada slot jam operasional.</div>`;
+    function renderSlotGrid() {
+        if (!hourlySlots || hourlySlots.length === 0) {
+            slotGridContainer.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-400">Tidak ada slot tersedia.</div>`;
             return;
         }
 
-        const opt = fieldSelect.options[fieldSelect.selectedIndex];
-        const price = opt ? Number(opt.dataset.price || 0) : 0;
-        const formattedPrice = formatRp(price);
+        slotGridContainer.innerHTML = hourlySlots.map(slot => {
+            const hour = parseInt(slot.start.split(':')[0], 10);
+            const isSelected = selectedHours.includes(hour);
+            let cardClass = '';
+            let subLabel = '';
+            let subClass = '';
+            let disabledAttr = '';
 
-        availableSlots.forEach((slot, idx) => {
-            const isPast = (slot.status === 'past');
-            const isInPlay = (slot.status === 'in_play');
-            const isBooked = (slot.status === 'booked');
-            const isPending = (slot.status === 'pending');
-            const isMaintenance = (slot.status === 'maintenance');
-            const isUnavailable = isPast || isInPlay || isBooked || isPending || isMaintenance;
-            const isSelected = selectedIndices.includes(idx);
+            let inlineStyle = '';
 
-            const col = document.createElement('div');
-            col.className = 'col';
-
-            const card = document.createElement('button');
-            card.type = 'button';
-
-            let cardClass = 'slot-ayo-card';
-            let labelText = formattedPrice;
-
-            if (isPast) {
-                cardClass += ' slot-past';
-                labelText = 'Lewat';
-            } else if (isInPlay) {
-                cardClass += ' slot-in-play';
-                labelText = 'Sedang Main';
-            } else if (isBooked) {
-                cardClass += ' slot-booked';
-                labelText = 'Terisi';
-            } else if (isPending) {
-                cardClass += ' slot-pending';
-                labelText = 'Menunggu Bayar';
-            } else if (isMaintenance) {
-                cardClass += ' slot-booked';
-                labelText = 'Tutup';
-            } else if (isSelected) {
-                cardClass += ' slot-selected';
+            if (isSelected) {
+                cardClass = 'slot-selected bg-emerald-700 border-2 border-emerald-800 text-white shadow-sm cursor-pointer';
+                inlineStyle = 'background-color: #047857; border: 2px solid #065F46; color: #FFFFFF;';
+                subLabel = 'Dipilih';
+            } else if (slot.status === 'available') {
+                cardClass = 'slot-available bg-emerald-50 border-2 border-emerald-400 text-emerald-900 hover:bg-emerald-100 cursor-pointer';
+                inlineStyle = 'background-color: #ECFDF5; border: 2px solid #34D399; color: #064E3B;';
+                subLabel = 'Tersedia';
+            } else if (slot.status === 'in_play') {
+                cardClass = 'slot-inplay bg-blue-600 border-2 border-blue-700 text-white cursor-not-allowed';
+                inlineStyle = 'background-color: #2563EB; border: 2px solid #1D4ED8; color: #FFFFFF;';
+                subLabel = 'Sedang Main';
+                disabledAttr = 'disabled';
+            } else if (slot.status === 'booked') {
+                cardClass = 'slot-booked bg-red-600 border-2 border-red-700 text-white cursor-not-allowed';
+                inlineStyle = 'background-color: #DC2626; border: 2px solid #B91C1C; color: #FFFFFF;';
+                subLabel = 'Terisi';
+                disabledAttr = 'disabled';
+            } else if (slot.status === 'pending') {
+                cardClass = 'slot-pending bg-amber-400 border-2 border-amber-500 text-slate-950 cursor-not-allowed';
+                inlineStyle = 'background-color: #FBBF24; border: 2px solid #F59E0B; color: #020617;';
+                subLabel = 'Menunggu';
+                disabledAttr = 'disabled';
             } else {
-                cardClass += ' slot-available';
+                cardClass = 'slot-past bg-slate-100 border border-slate-300 text-slate-400 cursor-not-allowed';
+                inlineStyle = 'background-color: #F1F5F9; border: 1px solid #CBD5E1; color: #94A3B8;';
+                subLabel = slot.status === 'maintenance' ? 'Perawatan' : 'Jam Lewat';
+                disabledAttr = 'disabled';
             }
 
-            card.className = cardClass;
-            card.disabled = isUnavailable;
-
-            card.innerHTML = `
-                <div class="slot-time">${slot.start} - ${slot.end}</div>
-                <div class="slot-price">${labelText}</div>
+            return `
+                <button type="button"
+                        class="slot-grid-btn slot-jam-btn transition-all duration-150 ${cardClass}"
+                        style="${inlineStyle}"
+                        data-hour="${hour}"
+                        data-status="${slot.status}"
+                        ${disabledAttr}>
+                    <span class="text-sm font-bold tabular-nums">${slot.start}</span>
+                    <span class="text-[11px] font-medium mt-0.5">${subLabel}</span>
+                </button>
             `;
+        }).join('');
 
-            card.addEventListener('click', () => toggleSlot(idx));
-            col.appendChild(card);
-            slotGrid.appendChild(col);
+        slotGridContainer.querySelectorAll('.slot-grid-btn:not([disabled])').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const h = parseInt(this.dataset.hour, 10);
+                handleSlotClick(h);
+            });
         });
     }
 
-    if (btnResetSlots) {
-        btnResetSlots.addEventListener('click', function () {
-            selectedIndices = [];
-            renderSlots();
-            updateSummary();
-        });
-    }
-
-    function toggleSlot(idx) {
-        slotAlertBox.classList.add('d-none');
-
-        if (!availableSlots[idx] || availableSlots[idx].status !== 'available') {
-            return;
-        }
-
-        if (selectedIndices.length === 0) {
-            // Belum ada pilihan: jadikan slot ini sebagai pilihan awal
-            selectedIndices = [idx];
-        } else if (selectedIndices.length === 1 && selectedIndices[0] === idx) {
-            // Klik ulang slot tunggal: batalkan pilihan
-            selectedIndices = [];
-        } else if (idx === selectedIndices[selectedIndices.length - 1]) {
-            // Klik slot terakhir dalam rangkaian berurutan: lepas slot terakhir
-            selectedIndices.pop();
-        } else if (idx === selectedIndices[0]) {
-            // Klik slot pertama dalam rangkaian berurutan: lepas slot pertama
-            selectedIndices.shift();
-        } else if (idx === selectedIndices[selectedIndices.length - 1] + 1) {
-            // Jam berurutan langsung di sebelah kanan
-            selectedIndices.push(idx);
-        } else if (idx === selectedIndices[0] - 1) {
-            // Jam berurutan langsung di sebelah kiri
-            selectedIndices.unshift(idx);
+    function handleSlotClick(hour) {
+        if (selectedHours.length === 0) {
+            selectedHours = [hour];
+        } else if (selectedHours.includes(hour)) {
+            if (hour === selectedHours[0] || hour === selectedHours[selectedHours.length - 1]) {
+                selectedHours = selectedHours.filter(x => x !== hour);
+            } else {
+                selectedHours = [hour];
+            }
+        } else if (hour === selectedHours[0] - 1 || hour === selectedHours[selectedHours.length - 1] + 1) {
+            selectedHours = [...selectedHours, hour].sort((a, b) => a - b);
         } else {
-            // Klik jam yang tidak berurutan / terloncat:
-            // Otomatis jadikan jam yang baru diklik sebagai pilihan awal yang baru
-            selectedIndices = [idx];
-            slotAlertBox.innerHTML = '<i class="bi bi-info-circle me-1"></i> Jam yang dipilih tidak berurutan. Pilihan otomatis diatur ke jam <strong>' + availableSlots[idx].start + ' - ' + availableSlots[idx].end + ' WIB</strong>.';
-            slotAlertBox.classList.remove('d-none');
+            // Reset pilihan ke slot baru jika tidak berurutan
+            selectedHours = [hour];
         }
 
-        renderSlots();
+        renderSlotGrid();
         updateSummary();
     }
 
     function updateSummary() {
         const opt = fieldSelect.options[fieldSelect.selectedIndex];
-        const price = opt ? Number(opt.dataset.price || 0) : 0;
+        const basePrice = opt ? Number(opt.dataset.price || 0) : 0;
         const fieldName = opt ? opt.dataset.name : '-';
         const fieldType = opt ? opt.dataset.type : '-';
         const dateVal = hiddenDateVal.value || dateInput.value;
@@ -859,60 +851,61 @@ document.addEventListener('DOMContentLoaded', function () {
         summaryFieldName.textContent = fieldName;
         summaryFieldType.textContent = fieldType.toUpperCase();
         summaryDate.textContent = dateVal ? new Date(dateVal + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : '-';
-        summaryRate.textContent = `${formatRp(price)} / jam`;
+        summaryRate.textContent = `${formatRp(basePrice)} / jam`;
 
-        if (selectedIndices.length > 0) {
-            const firstSlot = availableSlots[selectedIndices[0]];
-            const lastSlot = availableSlots[selectedIndices[selectedIndices.length - 1]];
-            const duration = selectedIndices.length;
-            const total = duration * price;
+        slotAlertBox.classList.add('d-none');
+        slotAlertBox.innerHTML = '';
 
-            // Update Desktop Summary
-            summaryHours.textContent = `${firstSlot.start} - ${lastSlot.end} WIB`;
-            summaryDurationText.textContent = `${duration} Jam Bermain`;
-            summaryCalculationText.textContent = `${duration} Jam × ${formatRp(price)}`;
-            summaryTotalPrice.textContent = formatRp(total);
-
-            hiddenStartTime.value = firstSlot.start;
-            hiddenEndTime.value = lastSlot.end;
-
-            btnSubmitBooking.disabled = false;
-            btnSubmitBooking.innerHTML = 'Lanjutkan ke Pembayaran';
-            btnResetSlots.classList.remove('d-none');
-
-            // Update & Show Sticky Bottom Bar Ala AYO
-            stickyHourText.textContent = `${duration} Jam (${firstSlot.start} - ${lastSlot.end} WIB)`;
-            stickyTotalPrice.textContent = formatRp(total);
-            stickyBottomBar.classList.remove('d-none');
-            document.body.classList.add('has-sticky-bar');
-        } else {
-            // Empty State Desktop
+        if (selectedHours.length === 0) {
             summaryHours.innerHTML = '<span class="text-muted fw-normal fst-italic">Pilih slot jam di samping</span>';
             summaryDurationText.textContent = '0 Jam';
-            summaryCalculationText.textContent = `0 Jam × ${formatRp(price)}`;
+            summaryCalculationText.textContent = `0 Jam × ${formatRp(basePrice)}`;
             summaryTotalPrice.textContent = 'Rp 0';
-
             hiddenStartTime.value = '';
             hiddenEndTime.value = '';
-
             btnSubmitBooking.disabled = true;
             btnSubmitBooking.innerHTML = 'Pilih Slot Jam Dahulu';
-            btnResetSlots.classList.add('d-none');
-
-            // Hide Sticky Bottom Bar
             stickyBottomBar.classList.add('d-none');
             document.body.classList.remove('has-sticky-bar');
+            return;
         }
+
+        const startH = selectedHours[0];
+        const endH = selectedHours[selectedHours.length - 1] + 1;
+        const sStr = padHour(startH);
+        const eStr = padHour(endH);
+        const durHours = selectedHours.length;
+
+        let total = 0;
+        selectedHours.forEach(h => {
+            const slotObj = hourlySlots.find(s => parseInt(s.start.split(':')[0], 10) === h);
+            const rate = (slotObj && typeof slotObj.price !== 'undefined') ? Number(slotObj.price) : basePrice;
+            total += rate;
+        });
+
+        summaryHours.textContent = `${sStr} - ${eStr} WIB`;
+        summaryDurationText.textContent = `${durHours} Jam`;
+        summaryCalculationText.textContent = `${durHours} Jam × ${formatRp(Math.round(total / durHours))}`;
+        summaryTotalPrice.textContent = formatRp(total);
+
+        hiddenStartTime.value = sStr;
+        hiddenEndTime.value = eStr;
+
+        btnSubmitBooking.disabled = false;
+        btnSubmitBooking.innerHTML = 'Lanjutkan ke Pembayaran';
+
+        stickyHourText.textContent = `${durHours} Jam (${sStr} - ${eStr} WIB)`;
+        stickyTotalPrice.textContent = formatRp(total);
+        stickyBottomBar.classList.remove('d-none');
+        document.body.classList.add('has-sticky-bar');
     }
 
-    // Aksi Klik Tombol "Lanjut Pemesanan" pada Sticky Bottom Bar
     if (btnStickySubmit) {
         btnStickySubmit.addEventListener('click', function () {
             const nameInput = document.getElementById('customer_name');
             const phoneInput = document.getElementById('customer_phone');
 
             if (nameInput && (!nameInput.value || !phoneInput.value)) {
-                // Scroll halus ke formulir Data Pemesan
                 const step2 = document.getElementById('stepDataPemesan');
                 if (step2) {
                     step2.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -923,7 +916,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
                 }
             } else {
-                // Jika data sudah terisi, submit form
                 bookingForm.submit();
             }
         });
