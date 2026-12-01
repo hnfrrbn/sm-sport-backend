@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="SM Sport Center - Booking Lapangan Futsal & Badminton Mudah, Cepat, dan Instan Tanpa Ribet.">
     <meta name="theme-color" content="#059669">
     <link rel="manifest" href="/manifest.json">
@@ -36,7 +37,7 @@
 
         html, body {
             max-width: 100vw;
-            overflow-x: clip;
+            overflow-x: clip !important;
         }
 
         body {
@@ -68,13 +69,15 @@
 
         /* Navbar: Sticky, Bersih & Minimalis */
         .site-navbar {
-            background-color: #FFFFFF !important;
+            background-color: rgba(255, 255, 255, 0.95) !important;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
             border-bottom: 1px solid #E2E8F0 !important;
-            box-shadow: none !important;
-            position: -webkit-sticky;
-            position: sticky;
-            top: 0;
-            z-index: 1050;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+            position: -webkit-sticky !important;
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 1040 !important;
         }
 
         @media (min-width: 768px) {
@@ -287,10 +290,10 @@
 
         /* Floating WhatsApp Button */
         .floating-whatsapp {
-            position: fixed;
-            bottom: 22px;
-            right: 22px;
-            z-index: 1045;
+            position: fixed !important;
+            bottom: 20px !important;
+            right: 20px !important;
+            z-index: 9999 !important;
             background: #059669;
             color: #FFFFFF !important;
             border-radius: 999px;
@@ -314,14 +317,14 @@
 
         /* Safe padding bottom for mobile & desktop */
         main {
-            padding-bottom: 96px !important;
+            padding-bottom: 6rem !important;
             flex: 1 0 auto;
         }
 
         .site-footer {
             background: #FFFFFF;
             border-top: 1px solid var(--border-subtle);
-            padding: 2.5rem 0 96px 0 !important;
+            padding: 2.5rem 0 6rem 0 !important;
             color: var(--text-muted);
             font-size: 0.875rem;
         }
@@ -343,24 +346,19 @@
             }
         }
 
-        /* If sticky bottom bar is present & active on mobile, lift floating WhatsApp */
-        body:has(#stickyBottomBar:not(.d-none)) .floating-whatsapp {
-            bottom: 84px !important;
-        }
-
         @media (max-width: 767.98px) {
             .floating-whatsapp {
-                bottom: 5.5rem;
-                right: 1rem;
-                padding: 9px 14px;
-                font-size: 0.85rem;
-                z-index: 1035;
+                bottom: 16px !important;
+                right: 16px !important;
+                padding: 8px 13px !important;
+                font-size: 0.8rem !important;
+                z-index: 1050 !important;
             }
             main {
-                padding-bottom: 115px !important;
+                padding-bottom: 6rem !important;
             }
             .site-footer {
-                padding-bottom: 110px !important;
+                padding-bottom: 6rem !important;
             }
             .btn {
                 min-height: 42px;
@@ -369,15 +367,71 @@
                 min-height: 38px;
             }
         }
+
+        /* Back Navigation Pill Button */
+        .back-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-radius: 9999px;
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 0.375rem 0.875rem;
+            font-size: 0.75rem;
+            line-height: 1rem;
+            font-weight: 500;
+            color: #475569;
+            box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            text-decoration: none;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .back-pill-btn:hover {
+            border-color: #6EE7B7;
+            background-color: rgba(236, 253, 245, 0.7);
+            color: #047857;
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.1), 0 1px 2px -1px rgba(15, 23, 42, 0.1);
+        }
+
+        .back-pill-btn:active {
+            transform: scale(0.95);
+        }
+
+        .back-pill-icon {
+            display: inline-flex;
+            width: 1rem;
+            height: 1rem;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            background-color: #F1F5F9;
+            color: #64748B;
+            flex-shrink: 0;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .back-pill-icon svg {
+            width: 0.75rem;
+            height: 0.75rem;
+            display: block;
+        }
+
+        .back-pill-btn:hover .back-pill-icon {
+            transform: translateX(-2px);
+            background-color: #D1FAE5;
+            color: #047857;
+        }
     </style>
     @stack('styles')
 </head>
-<body class="bg-slate-50 text-slate-800 overflow-x-hidden">
+<body class="bg-slate-50 text-slate-800 overflow-x-clip">
 
-    <!-- NAVBAR STICKY GLOBAL: Logo, Pesan Lapangan, Cek Status, Login Admin -->
-    <nav class="navbar navbar-expand-lg site-navbar w-full sticky top-0 z-50 bg-white border-b border-slate-200 transition-all duration-300">
+    <!-- NAVBAR STICKY GLOBAL: Logo, Beranda, Cek Status, Login/Admin -->
+    <nav class="navbar navbar-expand-lg site-navbar sticky top-0 z-40 w-full bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm transition-all duration-300">
         <div class="container max-w-6xl mx-auto px-4 sm:px-6 h-16" style="display: flex; align-items: center; justify-content: space-between;">
-            <a class="navbar-brand flex items-center gap-2.5 m-0" href="{{ route('home') }}">
+            <a class="navbar-brand flex items-center gap-2.5 m-0" href="{{ url('/') }}">
                 <span class="brand-monogram">SM</span>
                 <span>SM Sport Center</span>
             </a>
@@ -389,10 +443,20 @@
 
             <div class="collapse navbar-collapse bg-white border-t border-slate-200 shadow-lg px-4 py-4 space-y-2 transition-all duration-200 ease-out md:static md:flex md:items-center md:gap-6 md:bg-transparent md:shadow-none md:border-0 md:p-0 md:mt-0" id="navbarContent">
                 <ul class="navbar-nav ms-auto flex items-center gap-2 mb-0">
+                    @if(request()->routeIs('about'))
+                        <li class="nav-item flex items-center">
+                            <a class="nav-link nav-uniform-item fw-semibold transition-all duration-200 ease-out active bg-emerald-50 text-emerald-700 border border-emerald-200" href="{{ route('about') }}">
+                                <i class="bi bi-building"></i>
+                                <span>Tentang Kami</span>
+                            </a>
+                        </li>
+                    @endif
                     <li class="nav-item flex items-center">
-                        <a class="nav-link nav-uniform-item fw-semibold transition-all duration-200 ease-out {{ request()->routeIs('home') ? 'active bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:text-emerald-700' }}" href="{{ route('home') }}">
-                            <i class="bi bi-house-door"></i>
-                            <span>Beranda</span>
+                        <a class="nav-link nav-uniform-item fw-semibold transition-all duration-200 ease-out {{ request()->routeIs('beranda') ? 'active bg-[#0d8a53] text-white border border-[#0d8a53]' : 'bg-emerald-50 text-[#0d8a53] border border-emerald-200 hover:bg-[#0d8a53] hover:text-white' }}"
+                           style="{{ request()->routeIs('beranda') ? 'background-color: #0d8a53 !important; color: #ffffff !important; border: 1px solid #0d8a53 !important;' : 'background-color: #ecfdf5 !important; color: #0d8a53 !important; border: 1px solid #a7f3d0 !important;' }}"
+                           href="{{ route('beranda') }}">
+                            <i class="bi bi-calendar-check"></i>
+                            <span>Jadwal &amp; Booking Online</span>
                         </a>
                     </li>
                     <li class="nav-item flex items-center">
@@ -443,7 +507,7 @@
     </nav>
 
     <!-- KONTEN UTAMA -->
-    <main>
+    <main class="pb-24">
         @if(session('success'))
             <div class="container mt-3">
                 <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm d-flex align-items-center gap-2" style="background-color: #ECFDF5; border-left: 4px solid #059669 !important; color: #065F46;" role="alert">
@@ -478,7 +542,7 @@
     </main>
 
     <!-- FOOTER SEDERHANA -->
-    <footer class="site-footer">
+    <footer class="site-footer pb-24">
         <div class="container">
             <div class="row g-3 align-items-center justify-content-between">
                 <div class="col-md-6 text-center text-md-start">
@@ -537,17 +601,17 @@
         </div>
     </footer>
 
-    <!-- TOMBOL FLOATING WHATSAPP (Hanya untuk Tamu / Pelanggan, disembunyikan untuk Admin) -->
-    @if(!auth()->check() || !auth()->user()->isAdmin())
-        <a href="https://wa.me/{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}?text=Halo%20Admin%20SM%20Sport%20Center%20Pasar%20Minggu%2C%20saya%20ingin%20bertanya%20seputar%20jadwal%20lapangan" class="floating-whatsapp bottom-24 right-4 z-40 px-3.5 py-2.5 text-sm" target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp Admin">
-            <i class="bi bi-whatsapp fs-5"></i>
-            <span>Chat Admin</span>
-        </a>
-    @endif
-
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     @stack('scripts')
+
+    <!-- TOMBOL FLOATING WHATSAPP (Langsung sebelum </body> agar fixed di semua halaman) -->
+    @if(!auth()->check() || !auth()->user()->isAdmin())
+        <a href="https://wa.me/{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}?text=Halo%20Admin%20SM%20Sport%20Center%20Pasar%20Minggu%2C%20saya%20ingin%20bertanya%20seputar%20jadwal%20lapangan" class="floating-whatsapp fixed bottom-5 right-5 z-50" style="position: fixed !important; bottom: 20px !important; right: 20px !important; z-index: 9999 !important;" target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp Admin">
+            <i class="bi bi-whatsapp fs-5"></i>
+            <span>Chat Admin</span>
+        </a>
+    @endif
 </body>
 </html>

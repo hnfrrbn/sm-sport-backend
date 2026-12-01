@@ -19,15 +19,19 @@ use Illuminate\Support\Facades\Route;
 | pengecekan slot jam, cek pesanan, dan panel admin.
 */
 
-// Public: Halaman Utama (Langsung Kartu Lapangan & Booking)
-Route::get('/', function () {
+// Public: Halaman Pembuka Utama (Tentang Kami / Profil Venue)
+Route::view('/', 'about')->name('about');
+Route::redirect('/tentang-kami', '/');
+
+// Public: Beranda Pemesanan (Kartu Lapangan & Booking)
+Route::get('/beranda', function () {
     $nowWib = \Carbon\Carbon::now('Asia/Jakarta');
     $todayStr = $nowWib->toDateString();
     $currentHour = (int) $nowWib->format('H');
 
     $fields = Field::with(['reservations' => function ($q) use ($todayStr) {
         $q->whereDate('reservation_date', $todayStr)
-          ->whereIn('status', ['confirmed', 'paid', 'pending']);
+          ->locksSlot();
     }])->orderBy('id', 'asc')->get();
 
     foreach ($fields as $field) {
@@ -52,7 +56,7 @@ Route::get('/', function () {
     }
 
     return view('welcome', compact('fields'));
-})->name('home');
+})->name('beranda');
 
 // Public: Slot Jadwal Real-time (08:00 - 23:00 WIB)
 Route::get('/reservations/schedule', [ReservationController::class, 'schedule'])->name('reservations.schedule');
@@ -68,6 +72,7 @@ Route::post('/reservations', [ReservationController::class, 'store'])
     ->middleware('throttle:15,1')
     ->name('reservations.store');
 Route::get('/reservations/{reservation}', [ReservationController::class, 'show'])->name('reservations.show');
+Route::post('/reservations/{reservation:booking_code}/confirm-wa', [ReservationController::class, 'confirmWa'])->name('reservations.confirm-wa');
 Route::post('/reservations/{reservation}/upload-proof', [ReservationController::class, 'uploadProof'])->name('reservations.upload_proof');
 Route::get('/reservations/{reservation}/ticket', [ReservationController::class, 'ticket'])->name('reservations.ticket');
 Route::post('/reservations/{reservation}/transaction', [ReservationController::class, 'createTransaction'])->name('reservations.transaction.create');
@@ -145,5 +150,4 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('/manual-booking', [AdminController::class, 'manualBookingForm'])->name('manual_booking');
     Route::post('/manual-booking', [AdminController::class, 'storeManualBooking'])->name('manual_booking.store');
-    Route::post('/settings', [AdminController::class, 'updateSettings'])->name('settings.update');
 });

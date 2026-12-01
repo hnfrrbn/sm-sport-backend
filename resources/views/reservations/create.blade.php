@@ -3,16 +3,13 @@
 @section('title', 'Pilih Jadwal & Pesan Lapangan - SM Sport Center')
 
 @section('content')
-<div class="container overflow-x-hidden max-w-6xl mx-auto px-4 sm:px-6 py-3 pb-28" style="max-width: 72rem; margin-left: auto; margin-right: auto; padding-bottom: 7rem !important;">
+<div class="container overflow-x-clip max-w-6xl mx-auto px-4 sm:px-6 py-3 pb-28" style="max-width: 72rem; margin-left: auto; margin-right: auto; padding-bottom: 7rem !important;">
 
     <!-- Header & Tombol Kembali -->
     <div class="mb-4">
-        <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium shadow-2xs mb-3 text-decoration-none">
-            <svg class="w-3.5 h-3.5" style="width: 14px; height: 14px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-            </svg>
-            <span>Kembali ke Beranda</span>
-        </a>
+        <div class="mb-3">
+            <x-back-pill :href="url('/beranda')" label="Kembali ke Jadwal & Booking" />
+        </div>
         <h1 class="h4 fw-bold text-dark mb-1">Booking Lapangan</h1>
         <p class="text-muted small mb-0">Pilih lapangan, tanggal, dan jam main.</p>
     </div>
@@ -182,6 +179,12 @@
                                     Memuat jadwal slot...
                                 </div>
                             </div>
+
+                            <!-- Baris Ringkasan Jadwal Terisi di Bawah Grid Slot -->
+                            <div id="bookedSummaryRow" class="mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center gap-1.5 text-xs" style="display: none; flex-wrap: wrap; align-items: center; gap: 6px;"></div>
+
+                            <!-- Tooltip Gelap Interaktif Slot Terisi / Sedang Main -->
+                            <div id="slotTooltip" class="bg-slate-900 text-white rounded-xl shadow-xl px-3.5 py-2.5 text-xs pointer-events-none" style="position: fixed; z-index: 9998; background-color: #0f172a; color: #ffffff; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.35); padding: 10px 14px; display: none; max-width: 250px; pointer-events: none;"></div>
 
                             <!-- Alert Box Validasi Pemilihan Jam -->
                             <div id="slotAlertBox" class="alert alert-danger py-2 px-3 small d-none mt-3 mb-0"></div>
@@ -595,15 +598,6 @@
         to { transform: translateY(0); }
     }
 
-    /* Hindari tabrakan dengan floating WhatsApp saat sticky bar aktif */
-    body.has-sticky-bar .floating-whatsapp {
-        bottom: 84px !important;
-        transition: bottom 0.25s ease;
-    }
-    body.has-sticky-bar main {
-        padding-bottom: 110px !important;
-    }
-
     /* Grid Kotak Slot Jam (3 kolom HP, 5 kolom Desktop) */
     .slot-jam-grid {
         display: grid !important;
@@ -696,9 +690,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnSubmitBooking = document.getElementById('btnSubmitBooking');
 
     const slotGridContainer = document.getElementById('slotGridContainer');
+    const bookedSummaryRow = document.getElementById('bookedSummaryRow');
+    const slotTooltip = document.getElementById('slotTooltip');
     const slotAlertBox = document.getElementById('slotAlertBox');
 
     let hourlySlots = [];
+    let bookedIntervals = [];
     let selectedHours = [];
     const oldStart = "{{ old('start_time', '') }}";
     const oldEnd = "{{ old('end_time', '') }}";
@@ -706,6 +703,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const formatRp = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
     const padHour = (h) => String(h).padStart(2, '0') + ':00';
+    const escapeHtml = (str) => String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
     // Field Card Button Click
     fieldCardButtons.forEach(btn => {
@@ -770,6 +768,7 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(res => res.json())
             .then(data => {
                 hourlySlots = (data && Array.isArray(data.slots)) ? data.slots : [];
+                bookedIntervals = (data && Array.isArray(data.booked_intervals)) ? data.booked_intervals : [];
 
                 if (!initialOldRestored && oldStart && oldEnd) {
                     initialOldRestored = true;
@@ -790,17 +789,73 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
 
                 renderSlotGrid();
+                renderBookedSummary();
                 updateSummary();
             })
             .catch(err => {
                 console.error('Error fetching schedule:', err);
                 hourlySlots = [];
+                bookedIntervals = [];
                 slotGridContainer.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-rose-500">Gagal memuat jadwal. Silakan muat ulang halaman.</div>`;
+                renderBookedSummary();
                 updateSummary();
             });
     }
 
+    function showSlotTooltip(btn) {
+        if (!slotTooltip) return;
+        const name = btn.dataset.customerName || 'Pelanggan';
+        const statusText = btn.dataset.statusUpper || '';
+        const bStart = btn.dataset.bookingStart || '';
+        const bEnd = btn.dataset.bookingEnd || '';
+        slotTooltip.innerHTML = `
+            <div style="font-weight: 700; font-size: 12px; margin-bottom: 2px;">${escapeHtml(name)} (${escapeHtml(statusText)})</div>
+            <div style="font-size: 11px; color: #cbd5e1;">Jam: ${escapeHtml(bStart)} - ${escapeHtml(bEnd)} WIB</div>
+        `;
+        slotTooltip.style.display = 'block';
+        const rect = btn.getBoundingClientRect();
+        const tipRect = slotTooltip.getBoundingClientRect();
+        let top = rect.top - tipRect.height - 8;
+        if (top < 12) top = rect.bottom + 8;
+        let left = rect.left + (rect.width / 2) - (tipRect.width / 2);
+        left = Math.max(12, Math.min(window.innerWidth - tipRect.width - 12, left));
+        slotTooltip.style.top = top + 'px';
+        slotTooltip.style.left = left + 'px';
+    }
+
+    function hideSlotTooltip() {
+        if (slotTooltip) slotTooltip.style.display = 'none';
+    }
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.slot-has-tooltip')) {
+            hideSlotTooltip();
+        }
+    });
+
+    function renderBookedSummary() {
+        if (!bookedSummaryRow) return;
+        if (!bookedIntervals || bookedIntervals.length === 0) {
+            bookedSummaryRow.style.display = 'none';
+            bookedSummaryRow.innerHTML = '';
+            return;
+        }
+        const pills = bookedIntervals.map(item => {
+            const cName = escapeHtml(item.customer_name || 'Pelanggan');
+            let pillStyle = 'background-color: #FFF1F2; color: #BE123C; border: 1px solid #FECDD3;';
+            if (item.status === 'in_play') {
+                pillStyle = 'background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;';
+            } else if (item.status === 'pending') {
+                pillStyle = 'background-color: #FFFBEB; color: #92400E; border: 1px solid #FDE68A;';
+            }
+            return `<span class="inline-flex items-center px-2.5 py-1 rounded-full font-semibold" style="${pillStyle} padding: 3px 10px; border-radius: 9999px; font-size: 11.5px; white-space: nowrap;">${escapeHtml(item.start)} - ${escapeHtml(item.end)} • ${cName}</span>`;
+        }).join('');
+        bookedSummaryRow.innerHTML = `<span class="text-slate-500 font-semibold me-1">Terisi:</span>${pills}`;
+        bookedSummaryRow.style.display = 'flex';
+    }
+
     function renderSlotGrid() {
+        hideSlotTooltip();
         if (!hourlySlots || hourlySlots.length === 0) {
             slotGridContainer.innerHTML = `<div class="col-span-full text-center py-4 text-xs text-slate-400">Tidak ada slot tersedia.</div>`;
             return;
@@ -811,10 +866,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const isSelected = selectedHours.includes(hour);
             let cardClass = '';
             let subLabel = '';
-            let subClass = '';
             let disabledAttr = '';
-
             let inlineStyle = '';
+            let statusUpper = '';
+            const hasCustomer = Boolean(slot.customer_name && (slot.status === 'in_play' || slot.status === 'booked' || slot.status === 'pending'));
 
             if (isSelected) {
                 cardClass = 'slot-selected bg-emerald-700 border-2 border-emerald-800 text-white shadow-sm cursor-pointer';
@@ -825,20 +880,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 inlineStyle = 'background-color: #ECFDF5; border: 2px solid #34D399; color: #064E3B;';
                 subLabel = 'Tersedia';
             } else if (slot.status === 'in_play') {
-                cardClass = 'slot-inplay bg-blue-600 border-2 border-blue-700 text-white cursor-not-allowed';
+                cardClass = 'slot-inplay slot-has-tooltip bg-blue-600 border-2 border-blue-700 text-white cursor-not-allowed';
                 inlineStyle = 'background-color: #2563EB; border: 2px solid #1D4ED8; color: #FFFFFF;';
                 subLabel = 'Sedang Main';
-                disabledAttr = 'disabled';
+                statusUpper = 'SEDANG DIMAINKAN';
             } else if (slot.status === 'booked') {
-                cardClass = 'slot-booked bg-red-600 border-2 border-red-700 text-white cursor-not-allowed';
+                cardClass = 'slot-booked slot-has-tooltip bg-red-600 border-2 border-red-700 text-white cursor-not-allowed';
                 inlineStyle = 'background-color: #DC2626; border: 2px solid #B91C1C; color: #FFFFFF;';
                 subLabel = 'Terisi';
-                disabledAttr = 'disabled';
+                statusUpper = 'TERISI';
             } else if (slot.status === 'pending') {
-                cardClass = 'slot-pending bg-amber-400 border-2 border-amber-500 text-slate-950 cursor-not-allowed';
+                cardClass = 'slot-pending slot-has-tooltip bg-amber-400 border-2 border-amber-500 text-slate-950 cursor-not-allowed';
                 inlineStyle = 'background-color: #FBBF24; border: 2px solid #F59E0B; color: #020617;';
                 subLabel = 'Menunggu';
-                disabledAttr = 'disabled';
+                statusUpper = 'MENUNGGU BAYAR';
             } else {
                 cardClass = 'slot-past bg-slate-100 border border-slate-300 text-slate-400 cursor-not-allowed';
                 inlineStyle = 'background-color: #F1F5F9; border: 1px solid #CBD5E1; color: #94A3B8;';
@@ -846,23 +901,43 @@ document.addEventListener('DOMContentLoaded', function () {
                 disabledAttr = 'disabled';
             }
 
+            const customerLine = hasCustomer
+                ? `<span class="truncate max-w-full text-[11px] font-medium" style="max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; opacity: 0.92;">• ${escapeHtml(slot.customer_name)}</span>`
+                : '';
+
+            const tooltipAttrs = hasCustomer
+                ? `aria-disabled="true" data-customer-name="${escapeHtml(slot.customer_name)}" data-status-upper="${statusUpper}" data-booking-start="${escapeHtml(slot.booking_start || slot.start)}" data-booking-end="${escapeHtml(slot.booking_end || slot.end)}"`
+                : '';
+
             return `
                 <button type="button"
                         class="slot-grid-btn slot-jam-btn transition-all duration-150 ${cardClass}"
                         style="${inlineStyle}"
                         data-hour="${hour}"
                         data-status="${slot.status}"
+                        ${tooltipAttrs}
                         ${disabledAttr}>
                     <span class="text-sm font-bold tabular-nums">${slot.start}</span>
                     <span class="text-[11px] font-medium mt-0.5">${subLabel}</span>
+                    ${customerLine}
                 </button>
             `;
         }).join('');
 
-        slotGridContainer.querySelectorAll('.slot-grid-btn:not([disabled])').forEach(btn => {
+        slotGridContainer.querySelectorAll('.slot-grid-btn[data-status="available"]').forEach(btn => {
             btn.addEventListener('click', function () {
+                hideSlotTooltip();
                 const h = parseInt(this.dataset.hour, 10);
                 handleSlotClick(h);
+            });
+        });
+
+        slotGridContainer.querySelectorAll('.slot-has-tooltip').forEach(btn => {
+            btn.addEventListener('mouseenter', function () { showSlotTooltip(this); });
+            btn.addEventListener('mouseleave', hideSlotTooltip);
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                showSlotTooltip(this);
             });
         });
     }

@@ -16,7 +16,7 @@
                     Maaf, halaman atau jadwal booking yang Anda cari tidak ditemukan atau sudah dipindahkan.
                 </p>
                 <div class="d-flex flex-wrap justify-content-center gap-2">
-                    <a href="{{ route('home') }}" class="btn btn-primary px-4 fw-semibold">
+                    <a href="{{ route('beranda') }}" class="btn btn-primary px-4 fw-semibold">
                         <i class="bi bi-house-door me-1"></i> Kembali ke Beranda
                     </a>
                     <a href="{{ route('reservations.create') }}" class="btn btn-outline-success px-4 fw-semibold">

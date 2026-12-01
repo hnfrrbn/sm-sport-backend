@@ -7,7 +7,7 @@
   .dash-header-wrap {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 16px;
     padding-bottom: 18px;
@@ -16,9 +16,39 @@
   }
   .dash-header-actions {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .dash-export-form {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 8px;
-    min-width: 240px;
+    margin: 0;
+  }
+  @media (max-width: 991.98px) {
+    .dash-header-actions {
+      width: 100%;
+      justify-content: flex-start;
+    }
+  }
+  @media (max-width: 575.98px) {
+    .dash-manual-btn {
+      width: 100%;
+    }
+    .dash-export-form {
+      width: 100%;
+      flex-wrap: wrap;
+    }
+    .dash-export-form .dash-month-input {
+      flex: 1 1 170px;
+      width: auto !important;
+    }
+    .dash-export-form .dash-export-btn {
+      flex: 0 0 auto;
+    }
   }
   .dash-kpi-grid-3 {
     display: grid;
@@ -96,7 +126,7 @@
 
 <div class="container py-3">
 
-    <!-- 1. HEADER ATAS (JUDUL KIRI + 3 TOMBOL BERTUMPUK DI KANAN) -->
+    <!-- 1. HEADER ATAS (JUDUL KIRI + AKSI CEPAT & EXPORT DI KANAN) -->
     <div class="dash-header-wrap">
         <div>
             <h1 class="h3 fw-bold text-dark mb-1 text-nowrap">
@@ -107,27 +137,23 @@
             </p>
         </div>
         <div class="dash-header-actions">
-            <a href="{{ route('admin.manual_booking') }}" class="btn btn-primary px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap">
+            <a href="{{ route('admin.manual_booking') }}" class="btn btn-primary px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap dash-manual-btn" style="height: 38px;">
                 <i class="bi bi-plus-circle"></i>
                 <span>+ Booking Manual</span>
             </a>
-            <form action="{{ route('admin.export_excel') }}" method="GET" class="d-flex align-items-center gap-1.5 m-0">
+            <form action="{{ route('admin.export_excel') }}" method="GET" class="dash-export-form">
                 <input type="month"
                        name="month"
                        value="{{ substr($scheduleDate ?? date('Y-m-d'), 0, 7) }}"
-                       class="form-control form-control-sm fw-semibold"
-                       style="width: 142px; height: 38px;"
+                       class="form-control form-control-sm fw-semibold dash-month-input text-sm"
+                       style="width: 190px; height: 38px; padding: 0.375rem 0.75rem;"
                        title="Pilih Bulan & Tahun Export Excel"
                        required>
-                <button type="submit" class="btn btn-success px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap flex-grow-1" style="height: 38px;">
+                <button type="submit" class="btn btn-success px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap dash-export-btn" style="height: 38px; white-space: nowrap;">
                     <i class="bi bi-file-earmark-excel-fill"></i>
                     <span>Export Excel</span>
                 </button>
             </form>
-            <button type="button" class="btn btn-outline-secondary px-3 py-2 text-xs sm:text-sm font-medium fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center gap-1.5 text-nowrap whitespace-nowrap" data-bs-toggle="modal" data-bs-target="#venueSettingsModal">
-                <i class="bi bi-gear-fill"></i>
-                <span>Pengaturan Venue</span>
-            </button>
         </div>
     </div>
 
@@ -415,7 +441,7 @@
                             <th>LAPANGAN</th>
                             <th>JADWAL MAIN</th>
                             <th>TOTAL TAGIHAN</th>
-                            <th>WAKTU PESAN</th>
+                            <th>WAKTU KONFIRMASI</th>
                             <th class="text-center" style="min-width: 200px;">AKSI CEPAT</th>
                         </tr>
                     </thead>
@@ -437,6 +463,9 @@
                                 $rDate = \Carbon\Carbon::parse($rsv->reservation_date);
                                 $dateStr = $indoDaysShort[$rDate->dayOfWeek] . ', ' . $rDate->day . ' ' . $indoMonthsShort[$rDate->month] . ' ' . $rDate->year;
                                 $timeStr = \Carbon\Carbon::parse($rsv->start_time)->format('H:i') . ' - ' . \Carbon\Carbon::parse($rsv->end_time)->format('H:i') . ' WIB';
+                                $waTimeLabel = $rsv->wa_confirmed_at
+                                    ? $rsv->wa_confirmed_at->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB'
+                                    : $rsv->created_at->diffForHumans();
                             @endphp
                             <tr>
                                 <td>
@@ -470,7 +499,7 @@
                                     <div class="text-muted" style="font-size: 0.72rem;">({{ $rsv->duration_hours }} Jam)</div>
                                 </td>
                                 <td class="text-muted" style="font-size: 0.75rem;">
-                                    {{ $rsv->created_at->diffForHumans() }}
+                                    {{ $waTimeLabel }}
                                 </td>
                                 <td class="text-center">
                                     <div class="d-flex justify-content-center align-items-center gap-1.5">
@@ -1031,85 +1060,6 @@
                         </button>
                         <button type="submit" class="btn btn-primary btn-sm px-4 fw-bold shadow-sm d-flex align-items-center gap-1.5">
                             <i class="bi bi-check-circle-fill"></i> Simpan Perubahan Jadwal
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Pengaturan Venue & Tarif Dinamis -->
-    <div class="modal fade" id="venueSettingsModal" tabindex="-1" aria-labelledby="venueSettingsModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header bg-light border-bottom py-3">
-                    <div>
-                        <h5 class="modal-title fw-bold text-dark mb-0" id="venueSettingsModalLabel">
-                            <i class="bi bi-gear-fill text-success me-1.5"></i> Pengaturan Venue, Batas Bayar & Tarif Dinamis
-                        </h5>
-                        <small class="text-muted">Perubahan akan langsung berlaku di seluruh halaman pelanggan & admin.</small>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <form action="{{ route('admin.settings.update') }}" method="POST">
-                    @csrf
-                    <div class="modal-body p-4">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold text-dark">Nama Venue *</label>
-                                <input type="text" name="venue_name" class="form-control" value="{{ $venueSettings['venue_name'] ?? 'SM Sport Center' }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold text-dark">Jam Operasional *</label>
-                                <input type="text" name="venue_hours" class="form-control" value="{{ $venueSettings['venue_hours'] ?? '08:00 - 23:00 WIB' }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold text-dark">Alamat Singkat (Beranda) *</label>
-                                <input type="text" name="venue_short_address" class="form-control" value="{{ $venueSettings['venue_short_address'] ?? 'Jati Padang, Pasar Minggu, Jakarta Selatan' }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold text-dark">Alamat Lengkap (Footer) *</label>
-                                <input type="text" name="venue_address" class="form-control" value="{{ $venueSettings['venue_address'] ?? 'Jati Padang, RT/RW 006/003, Pasar Minggu, Jakarta Selatan' }}" required>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label small fw-bold text-dark">No. WA Admin (Format 628...) *</label>
-                                <input type="text" name="admin_whatsapp" class="form-control" value="{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}" required>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label small fw-bold text-dark">Tampilan No. WA *</label>
-                                <input type="text" name="admin_whatsapp_display" class="form-control" value="{{ $venueSettings['admin_whatsapp_display'] ?? '0813-8466-5386' }}" required>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label small fw-bold text-dark">Batas Waktu Bayar (Menit) *</label>
-                                <input type="number" name="payment_expiry_minutes" class="form-control" min="5" max="1440" value="{{ $venueSettings['payment_expiry_minutes'] ?? '60' }}" required>
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label small fw-bold text-dark">Link Google Maps *</label>
-                                <input type="url" name="maps_url" class="form-control" value="{{ $venueSettings['maps_url'] ?? 'https://www.google.com/maps/search/?api=1&query=Jati+Padang+Pasar+Minggu+Jakarta+Selatan' }}" required>
-                            </div>
-                            <div class="col-12"><hr class="my-1"></div>
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold text-dark">Jam Malam Mulai (WIB)</label>
-                                <input type="number" name="peak_hour_start" class="form-control" min="8" max="22" value="{{ $venueSettings['peak_hour_start'] ?? '18' }}" required>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold text-dark">Tambahan Malam Futsal (Rp)</label>
-                                <input type="number" name="futsal_peak_surcharge" class="form-control" min="0" step="5000" value="{{ $venueSettings['futsal_peak_surcharge'] ?? '0' }}" required>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold text-dark">Tambahan Malam Badminton (Rp)</label>
-                                <input type="number" name="badminton_peak_surcharge" class="form-control" min="0" step="5000" value="{{ $venueSettings['badminton_peak_surcharge'] ?? '0' }}" required>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small fw-bold text-dark">Tambahan Weekend (Rp)</label>
-                                <input type="number" name="weekend_surcharge" class="form-control" min="0" step="5000" value="{{ $venueSettings['weekend_surcharge'] ?? '0' }}" required>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer bg-light border-top py-2.5 px-4">
-                        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-success btn-sm px-4 fw-bold shadow-sm">
-                            <i class="bi bi-check-circle-fill me-1"></i> Simpan Pengaturan
                         </button>
                     </div>
                 </form>

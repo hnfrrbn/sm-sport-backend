@@ -105,14 +105,26 @@ class ReservationController extends Controller
             $isPastDate = ($dateString < $todayWibStr);
             $currentTimeStr = $nowWib->format('H:i');
 
-            // Retrieve all active approved / pending reservations for this field and date
+            // Retrieve all active approved / confirmed-pending reservations (or <10m draft holds) for this field and date
             $activeReservations = collect();
             if ($field) {
-                $activeReservations = Reservation::where('field_id', $field->id)
+                $activeReservations = Reservation::with('user:id,name,role')
+                    ->where('field_id', $field->id)
                     ->whereDate('reservation_date', $dateString)
-                    ->whereIn('status', ['paid', 'lunas', 'confirmed', 'dp', 'pending'])
-                    ->get(['id', 'start_time', 'end_time', 'status']);
+                    ->locksSlot()
+                    ->get(['id', 'user_id', 'customer_name', 'start_time', 'end_time', 'status', 'payment_proof', 'wa_confirmed_at', 'created_at']);
             }
+
+            $resolveCustomerName = function ($r): string {
+                $name = trim((string) ($r->customer_name ?? ''));
+                if ($name !== '' && strcasecmp($name, 'admin') !== 0) {
+                    return ucwords(strtolower($name));
+                }
+                if ($r->user && ! $r->user->isAdmin() && strcasecmp($r->user->name, 'admin') !== 0) {
+                    return ucwords(strtolower(trim($r->user->name)));
+                }
+                return 'Pelanggan';
+            };
 
             for ($hour = $startHour; $hour < $endHour; $hour++) {
                 $slotStartStr = sprintf('%02d:00', $hour);
@@ -172,28 +184,41 @@ class ReservationController extends Controller
                     $status = 'available';
                 }
 
+                $activeResForSlot = $confirmedRes ?? $pendingRes;
+                $showPublicDetail = $activeResForSlot && in_array($status, ['in_play', 'booked', 'pending'], true);
+
                 $slots[] = [
                     'start' => $slotStartStr,
                     'end' => $slotEndStr,
                     'status' => $status,
                     'price' => $field ? $field->getHourlyRate($dateString, $hour) : 0,
+                    'customer_name' => $showPublicDetail ? $resolveCustomerName($activeResForSlot) : null,
+                    'booking_start' => $showPublicDetail ? Carbon::parse($activeResForSlot->start_time)->format('H:i') : null,
+                    'booking_end' => $showPublicDetail ? Carbon::parse($activeResForSlot->end_time)->format('H:i') : null,
                 ];
             }
 
             $bookedIntervals = [];
             if ($field) {
-                $bookedIntervals = Reservation::where('field_id', $field->id)
+                $bookedIntervals = Reservation::with('user:id,name,role')
+                    ->where('field_id', $field->id)
                     ->whereDate('reservation_date', $dateString)
-                    ->where('status', '!=', 'cancelled')
+                    ->locksSlot()
                     ->orderBy('start_time', 'asc')
-                    ->get(['id', 'start_time', 'end_time', 'status'])
-                    ->map(function ($r) {
+                    ->get(['id', 'user_id', 'customer_name', 'start_time', 'end_time', 'status', 'payment_proof', 'wa_confirmed_at', 'created_at'])
+                    ->map(function ($r) use ($resolveCustomerName, $isToday, $nowWib, $dateString) {
                         $isConfirmed = in_array(strtolower($r->status), ['paid', 'lunas', 'confirmed', 'dp']);
+                        $bStart = Carbon::parse($r->start_time)->format('H:i');
+                        $bEnd = Carbon::parse($r->end_time)->format('H:i');
+                        $startCarbon = Carbon::parse($dateString . ' ' . $bStart, 'Asia/Jakarta');
+                        $endCarbon = Carbon::parse($dateString . ' ' . $bEnd, 'Asia/Jakarta');
+                        $isInPlay = $isToday && $nowWib->gte($startCarbon) && $nowWib->lt($endCarbon);
                         return [
-                            'start' => Carbon::parse($r->start_time)->format('H:i'),
-                            'end' => Carbon::parse($r->end_time)->format('H:i'),
-                            'status' => $isConfirmed ? 'confirmed' : 'pending',
-                            'status_label' => $isConfirmed ? 'Terisi' : 'Menunggu Bayar',
+                            'start' => $bStart,
+                            'end' => $bEnd,
+                            'customer_name' => $resolveCustomerName($r),
+                            'status' => $isInPlay ? 'in_play' : ($isConfirmed ? 'confirmed' : 'pending'),
+                            'status_label' => $isInPlay ? 'Sedang Main' : ($isConfirmed ? 'Terisi' : 'Menunggu Bayar'),
                         ];
                     })
                     ->values()
@@ -298,10 +323,12 @@ class ReservationController extends Controller
             return back()->withErrors(['field_id' => 'Lapangan yang dipilih tidak ditemukan.'])->withInput();
         }
 
-        // Validasi Bentrok Presisi Menit terhadap seluruh pesanan aktif (bukan cancelled)
+        Reservation::expireStalePending();
+
+        // Validasi Bentrok Presisi Menit terhadap pesanan yang aktif mengunci slot
         $conflictingReservation = Reservation::where('field_id', $field->id)
             ->whereDate('reservation_date', $validated['reservation_date'])
-            ->where('status', '!=', 'cancelled')
+            ->locksSlot()
             ->where('start_time', '<', $endTime->format('H:i:s'))
             ->where('end_time', '>', $startTime->format('H:i:s'))
             ->orderBy('start_time', 'asc')
@@ -334,6 +361,9 @@ class ReservationController extends Controller
             'duration_hours' => $duration,
             'total_price' => $totalPrice,
             'status' => 'pending',
+            'payment_method' => null,
+            'payment_proof' => null,
+            'wa_confirmed_at' => null,
             'booking_code' => $bookingCode,
             'customer_name' => $customerName,
             'customer_phone' => $customerPhone,
@@ -592,6 +622,32 @@ class ReservationController extends Controller
     }
 
     /**
+     * Record WhatsApp confirmation timestamp (AJAX keepalive POST) so order enters Admin pending table
+     */
+    public function confirmWa(Request $request, Reservation $reservation): JsonResponse
+    {
+        if ($reservation->status === 'cancelled') {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Pesanan ini sudah dibatalkan.',
+            ], 422);
+        }
+
+        if (! $reservation->wa_confirmed_at) {
+            $reservation->wa_confirmed_at = now();
+            $reservation->save();
+        }
+
+        session(['last_booking_code' => $reservation->code]);
+
+        return response()->json([
+            'ok' => true,
+            'booking_code' => $reservation->code,
+            'wa_confirmed_at' => $reservation->wa_confirmed_at?->toIso8601String(),
+        ]);
+    }
+
+    /**
      * Upload payment proof for a reservation (Langkah 3)
      */
     public function uploadProof(Request $request, Reservation $reservation)
@@ -653,10 +709,16 @@ class ReservationController extends Controller
     }
 
     /**
-     * Print / view booking ticket
+     * Print / view booking ticket (strictly locked to Lunas reservations)
      */
     public function ticket(Reservation $reservation, Request $request): View|\Illuminate\Http\RedirectResponse
     {
+        if (! in_array(strtolower((string) $reservation->status), ['paid', 'confirmed', 'lunas'], true)) {
+            return redirect()
+                ->route('reservations.show', ['reservation' => $reservation->id, 'code' => $reservation->booking_code])
+                ->with('warning', 'Struk bukti booking belum tersedia karena pembayaran belum Lunas.');
+        }
+
         $user = Auth::user();
         $codeParam = $request->query('code');
         $sessionCode = session('last_booking_code');
@@ -672,13 +734,6 @@ class ReservationController extends Controller
 
         if (! $isAuthorized) {
             return redirect()->route('reservations.check')->with('error', 'Akses ditolak. Silakan masukkan Kode Booking untuk melihat struk/tiket.');
-        }
-
-        // Cek apakah reservasi sudah disetujui / lunas oleh admin sebelum cetak tiket
-        $isPaid = (in_array(strtolower($reservation->status), ['paid', 'lunas', 'confirmed', 'dp']) || ($reservation->transaction && in_array(strtolower($reservation->transaction->status), ['paid', 'completed'])));
-        if (! $isPaid && (! $user || ! $user->isAdmin())) {
-            return redirect()->route('reservations.show', ['reservation' => $reservation->id, 'code' => $reservation->booking_code])
-                ->with('warning', 'Bukti / tiket reservasi baru dapat dicetak setelah pembayaran disetujui oleh admin.');
         }
 
         $reservation->load(['field', 'user', 'transaction']);

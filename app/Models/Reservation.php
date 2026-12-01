@@ -23,6 +23,9 @@ class Reservation extends Model
         'duration_hours',
         'total_price',
         'status',
+        'payment_method',
+        'payment_proof',
+        'wa_confirmed_at',
         'booking_code',
         'customer_name',
         'customer_phone',
@@ -49,6 +52,7 @@ class Reservation extends Model
         'end_time' => 'datetime:H:i:s',
         'duration_hours' => 'float',
         'total_price' => 'float',
+        'wa_confirmed_at' => 'datetime',
         'cancelled_at' => 'datetime',
     ];
 
@@ -158,28 +162,62 @@ class Reservation extends Model
         if (! $this->created_at) {
             return null;
         }
-        $minutes = max(5, (int) Setting::getValue('payment_expiry_minutes', 60));
+        $minutes = empty($this->wa_confirmed_at)
+            ? 10
+            : max(5, (int) Setting::getValue('payment_expiry_minutes', 60));
         return $this->created_at->copy()->timezone('Asia/Jakarta')->addMinutes($minutes);
     }
 
     /**
+     * Scope reservations that actively lock a schedule slot:
+     * - confirmed / paid / lunas / dp always lock
+     * - pending locks only if wa_confirmed_at is set OR within 10-minute draft hold
+     */
+    public function scopeLocksSlot($query)
+    {
+        $draftCutoff = Carbon::now()->subMinutes(10);
+
+        return $query->where(function ($q) use ($draftCutoff) {
+            $q->whereIn('status', ['paid', 'lunas', 'confirmed', 'dp'])
+                ->orWhere(function ($p) use ($draftCutoff) {
+                    $p->where('status', 'pending')
+                        ->where(function ($sub) use ($draftCutoff) {
+                            $sub->whereNotNull('wa_confirmed_at')
+                                ->orWhere('created_at', '>=', $draftCutoff);
+                        });
+                });
+        });
+    }
+
+    /**
      * Auto-expire stale pending reservations that exceeded payment expiry minutes
+     * or abandoned drafts without WhatsApp confirmation after 10 minutes.
      */
     public static function expireStalePending(): int
     {
         $minutes = max(5, (int) Setting::getValue('payment_expiry_minutes', 60));
         $cutoff = Carbon::now()->subMinutes($minutes);
+        $draftCutoff = Carbon::now()->subMinutes(10);
 
         $stale = self::with('transaction')
             ->where('status', 'pending')
-            ->where('created_at', '<', $cutoff)
+            ->where(function ($q) use ($cutoff, $draftCutoff) {
+                $q->where('created_at', '<', $cutoff)
+                    ->orWhere(function ($draft) use ($draftCutoff) {
+                        $draft->whereNull('wa_confirmed_at')
+                            ->where('created_at', '<', $draftCutoff);
+                    });
+            })
             ->get();
 
         $count = 0;
         foreach ($stale as $res) {
+            $isDraft = empty($res->wa_confirmed_at);
             $res->status = 'cancelled';
             $res->cancelled_at = Carbon::now('Asia/Jakarta');
-            $res->cancellation_reason = "Kedaluwarsa otomatis (melewati batas waktu pembayaran {$minutes} menit).";
+            $res->cancellation_reason = $isDraft
+                ? 'Draft pemesanan kedaluwarsa otomatis (belum konfirmasi via WhatsApp dalam 10 menit).'
+                : "Kedaluwarsa otomatis (melewati batas waktu pembayaran {$minutes} menit).";
             $res->save();
 
             if ($res->transaction && ! in_array(strtolower($res->transaction->status), ['paid', 'completed'])) {

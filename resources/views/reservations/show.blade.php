@@ -1,50 +1,25 @@
 @extends('layouts.app')
 
-@section('title', 'Rincian & Pembayaran Booking #' . $reservation->code)
+@section('title', 'Rincian & Konfirmasi Booking #' . $reservation->code)
 
 @section('content')
 <div class="container py-3">
     <div class="row justify-content-center">
         <div class="col-lg-8 col-xl-7">
 
-            <!-- Navigasi Atas Sederhana (Hanya Kembali ke Beranda) -->
-            <div class="mb-2">
-                <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-xs font-semibold shadow-xs transition-all mb-3 text-decoration-none" style="background-color: #ECFDF5; border-color: #A7F3D0; color: #065F46; border-radius: 9999px;">
-                    <svg class="w-3.5 h-3.5" style="width: 14px; height: 14px;" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
-                    </svg>
-                    <span>Kembali ke Beranda</span>
-                </a>
-            </div>
-
-            <!-- Stepper Ringkas (Langkah 3: Bayar via WhatsApp) -->
-            <div class="card border-0 mb-4 shadow-sm" style="background: #F0FDF4; border: 1px solid #DCFCE7 !important;">
-                <div class="card-body py-2.5 px-2 px-sm-4">
-                    <div class="d-flex align-items-center justify-content-between text-center text-xs sm:text-sm" style="font-size: 0.78rem;">
-                        <div class="flex-fill text-muted text-nowrap px-1">
-                            <i class="bi bi-check-circle-fill text-success me-0.5"></i> 1. Jadwal
-                        </div>
-                        <div class="flex-fill text-muted border-start border-end text-nowrap px-1">
-                            <i class="bi bi-check-circle-fill text-success me-0.5"></i> 2. Data Diri
-                        </div>
-                        <div class="flex-fill text-nowrap px-1">
-                            @if(in_array(strtolower($reservation->status), ['paid', 'lunas', 'confirmed', 'dp']) || ($reservation->transaction && in_array(strtolower($reservation->transaction->status), ['paid', 'completed'])))
-                                <strong class="text-success"><i class="bi bi-check-circle-fill me-0.5"></i> 3. Lunas</strong>
-                            @else
-                                <strong class="text-success"><i class="bi bi-record-circle me-0.5"></i> 3. Bayar WA</strong>
-                            @endif
-                        </div>
-                    </div>
-                </div>
+            <!-- Navigasi Atas Sederhana -->
+            <div class="mb-3 d-flex justify-content-start">
+                <x-back-pill :href="url('/beranda')" label="Kembali ke Jadwal & Booking" />
             </div>
 
             @php
                 $transaction = $reservation->transaction;
-                $isPaid = (in_array(strtolower($reservation->status), ['paid', 'lunas', 'confirmed', 'dp']) || ($transaction && in_array(strtolower($transaction->status), ['paid', 'completed'])));
+                $isPaid = in_array(strtolower((string) $reservation->status), ['paid', 'lunas', 'confirmed']);
+                $isWaConfirmed = !empty($reservation->wa_confirmed_at);
                 $customerName = $reservation->customer_name ?: ($reservation->user->name ?? 'Pelanggan');
                 $customerPhone = $reservation->customer_phone ?: ($reservation->user->phone ?? '-');
 
-                // Format Tanggal Bahasa Indonesia (contoh: "Rabu, 25 November 2026")
+                // Format Tanggal Bahasa Indonesia (contoh: "Selasa, 1 Desember 2026")
                 $indoDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
                 $indoMonths = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
                 $carbonDate = \Carbon\Carbon::parse($reservation->reservation_date);
@@ -55,19 +30,21 @@
 
                 // Susunan Teks Otomatis WhatsApp Resmi Admin
                 if (!$isPaid && $reservation->status !== 'cancelled') {
-                    $waText = "Halo Admin SM Sport Center, saya ingin melakukan pembayaran booking lapangan:\n"
+                    $waText = "Halo Admin SM Sport Center, saya ingin konfirmasi pesanan & pembayaran booking lapangan:\n"
                             . "- Kode Booking: " . $reservation->code . "\n"
-                            . "- Nama: " . $customerName . "\n"
+                            . "- Nama Pemesan: " . $customerName . "\n"
                             . "- Lapangan: " . $reservation->field->name . "\n"
-                            . "- Jadwal: " . $indoDateFormatted . ", " . $jamFormatted . "\n"
-                            . "- Total Bayar: " . $totalFormatted . "\n"
-                            . "Mohon info rekening / QRIS untuk pembayarannya. Terima kasih.";
+                            . "- Tanggal: " . $indoDateFormatted . "\n"
+                            . "- Jam Main: " . $jamFormatted . "\n"
+                            . "- Total Tagihan: " . $totalFormatted . "\n"
+                            . "Mohon informasi rekening / QRIS untuk pembayarannya. Terima kasih.";
                 } else {
-                    $waText = "Halo Admin SM Sport Center, saya ingin konfirmasi pesanan lapangan saya:\n"
+                    $waText = "Halo Admin SM Sport Center, saya ingin menanyakan pesanan lapangan saya:\n"
                             . "- Kode Booking: " . $reservation->code . "\n"
-                            . "- Nama: " . $customerName . "\n"
+                            . "- Nama Pemesan: " . $customerName . "\n"
                             . "- Lapangan: " . $reservation->field->name . "\n"
-                            . "- Jadwal: " . $indoDateFormatted . ", " . $jamFormatted . "\n"
+                            . "- Tanggal: " . $indoDateFormatted . "\n"
+                            . "- Jam Main: " . $jamFormatted . "\n"
                             . "- Status: " . ($isPaid ? 'LUNAS / TERKONFIRMASI' : ucfirst($reservation->status)) . "\n"
                             . "Terima kasih.";
                 }
@@ -78,7 +55,28 @@
                 $deadlineIso = $reservation->payment_deadline ? $reservation->payment_deadline->toIso8601String() : null;
             @endphp
 
-            <!-- KARTU UTAMA: RINGKASAN PESANAN BERSIH & JELAS -->
+            <!-- Stepper Ringkas (3 Langkah) -->
+            <div class="card border-0 mb-4 shadow-sm" style="background: #F0FDF4; border: 1px solid #DCFCE7 !important;">
+                <div class="card-body py-2.5 px-2 px-sm-4">
+                    <div class="d-flex align-items-center justify-content-between text-center text-xs sm:text-sm" style="font-size: 0.78rem;">
+                        <div class="flex-fill text-muted text-nowrap px-1">
+                            <i class="bi bi-check-circle-fill text-success me-0.5"></i> 1. Jadwal
+                        </div>
+                        <div class="flex-fill text-muted border-start border-end text-nowrap px-1">
+                            <i class="bi bi-check-circle-fill text-success me-0.5"></i> 2. Data Diri
+                        </div>
+                        <div class="flex-fill text-nowrap px-1">
+                            @if($isPaid)
+                                <strong class="text-success"><i class="bi bi-check-circle-fill me-0.5"></i> 3. Lunas</strong>
+                            @else
+                                <strong class="text-success"><i class="bi bi-record-circle me-0.5"></i> 3. Konfirmasi WA</strong>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KARTU UTAMA: RINGKASAN PESANAN & TAGIHAN -->
             <div class="card mb-3 shadow-sm border bg-white">
                 <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div class="d-flex align-items-center gap-2">
@@ -93,16 +91,20 @@
 
                     <div>
                         @if($isPaid)
-                            <span class="badge bg-success text-white py-1.5 px-3 fs-6">
+                            <span id="orderStatusBadge" class="badge bg-success text-white py-1.5 px-3 fs-6">
                                 <i class="bi bi-patch-check-fill me-1"></i> Lunas / Terkonfirmasi
                             </span>
                         @elseif($reservation->status === 'cancelled')
-                            <span class="badge bg-danger-subtle text-danger border border-danger py-1.5 px-2.5">
+                            <span id="orderStatusBadge" class="badge bg-danger-subtle text-danger border border-danger py-1.5 px-2.5">
                                 <i class="bi bi-x-circle me-1"></i> Dibatalkan
                             </span>
+                        @elseif($isWaConfirmed)
+                            <span id="orderStatusBadge" class="badge bg-info-subtle text-info-emphasis border border-info-subtle py-1.5 px-2.5">
+                                <i class="bi bi-hourglass-split me-1"></i> Menunggu Konfirmasi Pembayaran Admin
+                            </span>
                         @else
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-1.5 px-2.5">
-                                <i class="bi bi-clock-history me-1"></i> Menunggu Pembayaran via WhatsApp
+                            <span id="orderStatusBadge" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-1.5 px-2.5">
+                                <i class="bi bi-clock-history me-1"></i> Menunggu Konfirmasi WhatsApp
                             </span>
                         @endif
                     </div>
@@ -125,7 +127,7 @@
                             <strong class="text-dark">{{ $indoDateFormatted }}</strong>
                         </div>
                         <div class="col-sm-6">
-                            <small class="text-muted d-block mb-0.5">Waktu & Durasi</small>
+                            <small class="text-muted d-block mb-0.5">Waktu &amp; Durasi</small>
                             <strong class="text-dark">{{ $jamFormatted }}</strong>
                             <span class="text-muted small">({{ $reservation->duration_hours }} Jam)</span>
                         </div>
@@ -138,11 +140,11 @@
                         </div>
                     @endif
 
-                    <!-- Kotak Total Biaya -->
+                    <!-- Kotak Total Tagihan -->
                     <div class="p-3 rounded border mb-0 d-flex justify-content-between align-items-center" style="background-color: #F0FDF4; border-color: #BBF7D0 !important;">
                         <div>
                             <span class="text-muted small d-block">Tarif: Rp {{ number_format($reservation->field->price_per_hour, 0, ',', '.') }} × {{ $reservation->duration_hours }} Jam</span>
-                            <strong class="text-dark fs-6">{{ $isPaid ? 'Total Dibayarkan (Lunas):' : 'Total yang Harus Dibayar:' }}</strong>
+                            <strong class="text-dark fs-6">{{ $isPaid ? 'Total Dibayarkan (Lunas):' : 'Total Tagihan:' }}</strong>
                         </div>
                         <span class="fs-4 fw-bold text-success">{{ $totalFormatted }}</span>
                     </div>
@@ -150,54 +152,78 @@
             </div>
 
             @if(!$isPaid && $reservation->status !== 'cancelled')
-                <!-- KOTAK BATAS WAKTU PEMBAYARAN & PANDUAN -->
+                <!-- KOTAK BATAS WAKTU -->
                 @if($deadlineIso)
                     <div class="alert alert-warning border border-warning-subtle shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                         <div class="d-flex align-items-center gap-2 small">
                             <i class="bi bi-hourglass-split text-warning-emphasis fs-5"></i>
-                            <span>
-                                <strong>Batas Waktu Pembayaran:</strong>
-                                Pesanan otomatis dibatalkan jika belum dikonfirmasi sebelum
-                                <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong>.
+                            <span id="deadlineText">
+                                @if(!$isWaConfirmed)
+                                    <strong>Tahan Slot Sementara (10 Menit):</strong>
+                                    Konfirmasi via WhatsApp sebelum
+                                    <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong> agar jadwal tidak terlepas.
+                                @else
+                                    <strong>Batas Konfirmasi Pembayaran:</strong>
+                                    Selesaikan pembayaran dengan Admin sebelum
+                                    <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong>.
+                                @endif
                             </span>
                         </div>
                         <span class="badge bg-warning text-dark font-monospace fs-6 px-2.5 py-1" id="paymentCountdown" data-deadline="{{ $deadlineIso }}">--:--</span>
                     </div>
                 @endif
 
-                <div class="card border-0 mb-4 shadow-sm" style="background: #F0FDF4; border: 1px solid #BBF7D0 !important;">
-                    <div class="card-body p-3.5">
-                        <div class="d-flex align-items-start gap-2.5">
-                            <i class="bi bi-info-circle-fill text-success fs-5 mt-0.5"></i>
-                            <div>
-                                <strong class="text-dark small d-block mb-1">Cara Pembayaran:</strong>
-                                <p class="text-muted small mb-0" style="line-height: 1.55;">
-                                    Klik tombol hijau di bawah untuk mengirim rincian booking ke WhatsApp Admin. Admin akan mengirimkan nomor rekening / QRIS dan mengonfirmasi jadwal Anda setelah pembayaran diterima.
-                                </p>
-                            </div>
+                <!-- PEMBERITAHUAN SINGKAT KONFIRMASI WA -->
+                @if(!$isWaConfirmed)
+                    <div id="waNoticeBox" class="alert border shadow-sm small mb-3 d-flex align-items-start gap-2.5" style="background-color: #FFFBEB; border-color: #FDE68A !important; color: #92400E;">
+                        <i class="bi bi-exclamation-circle-fill fs-5 text-warning flex-shrink-0 mt-0.5"></i>
+                        <div>
+                            Klik tombol <strong>Konfirmasi Pesanan via WhatsApp</strong> di bawah untuk meneruskan pesanan Anda ke Admin dan mendapatkan info pembayaran.
                         </div>
                     </div>
-                </div>
+                @else
+                    <div id="waNoticeBox" class="alert border shadow-sm small mb-3 d-flex align-items-start gap-2.5" style="background-color: #EFF6FF; border-color: #BFDBFE !important; color: #1E40AF;">
+                        <i class="bi bi-check-circle-fill fs-5 text-primary flex-shrink-0 mt-0.5"></i>
+                        <div>
+                            <strong>Menunggu Konfirmasi Pembayaran Admin</strong> — Pesanan Anda telah diteruskan. Silakan selesaikan pembayaran bersama Admin melalui WhatsApp.
+                        </div>
+                    </div>
+                @endif
             @endif
 
-            <!-- TOMBOL UTAMA KIRIM KE WHATSAPP ADMIN (AUTO-TEXT) -->
+            <!-- TOMBOL UTAMA KONFIRMASI WHATSAPP ADMIN -->
             <div class="d-flex flex-column gap-2 mb-4">
-                <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer" 
-                   class="btn btn-success w-100 py-3 fw-bold shadow d-flex align-items-center justify-content-center gap-2" 
-                   style="font-size: 1.05rem; border-radius: 10px;">
+                <a href="{{ $waUrl }}"
+                   id="btnConfirmWa"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="btn btn-success w-100 py-3 fw-bold shadow d-flex align-items-center justify-content-center gap-2"
+                   style="background-color: #0d8a53; border-color: #0d8a53; font-size: 1.05rem; border-radius: 10px;">
                     <i class="bi bi-whatsapp fs-4"></i>
-                    <span>{{ $isPaid ? "Hubungi Admin via WhatsApp ({$waDisplay})" : "Kirim & Bayar via WhatsApp Admin ({$waDisplay})" }}</span>
+                    <span id="btnConfirmWaText">
+                        @if($isPaid || $reservation->status === 'cancelled')
+                            Hubungi Admin via WhatsApp ({{ $waDisplay }})
+                        @elseif($isWaConfirmed)
+                            Chat Ulang Admin via WhatsApp ({{ $waDisplay }})
+                        @else
+                            Konfirmasi Pesanan via WhatsApp
+                        @endif
+                    </span>
                 </a>
 
                 @if($isPaid)
-                    <!-- Tombol Aksi Tambahan Bersih di Bawah (Hanya Tampil Setelah Disetujui / Lunas oleh Admin) -->
                     <div class="d-flex flex-wrap gap-2 mt-2">
-                        <a href="{{ route('reservations.ticket', $reservation->id) }}?code={{ $reservation->code }}" target="_blank" class="btn btn-outline-secondary flex-grow-1 py-2">
-                            <i class="bi bi-printer me-1"></i> Cetak / Simpan Bukti
+                        <a href="{{ route('reservations.ticket', $reservation->id) }}?code={{ $reservation->code }}" target="_blank" class="btn btn-outline-success fw-semibold flex-grow-1 py-2.5">
+                            <i class="bi bi-printer me-1"></i> Cetak Struk Bukti Booking
                         </a>
-                        <a href="{{ route('reservations.check') }}" class="btn btn-outline-secondary flex-grow-1 py-2">
+                        <a href="{{ route('reservations.check') }}" class="btn btn-outline-secondary flex-grow-1 py-2.5">
                             <i class="bi bi-search me-1"></i> Cek Status Pesanan
                         </a>
+                    </div>
+                @else
+                    <div class="p-3 rounded border bg-light small text-muted d-flex align-items-start gap-2 mt-1">
+                        <i class="bi bi-info-circle text-secondary fs-6 flex-shrink-0 mt-0.5"></i>
+                        <span>Struk bukti booking hanya dapat dicetak setelah pembayaran dikonfirmasi Lunas (melalui WhatsApp Admin atau pembayaran langsung di Kasir).</span>
                     </div>
                 @endif
             </div>
@@ -249,6 +275,46 @@ function fallbackCopy(text, callback) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+    const btnConfirmWa = document.getElementById('btnConfirmWa');
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : "{{ csrf_token() }}";
+    const isPendingUnconfirmed = {{ (!$isPaid && $reservation->status !== 'cancelled' && !$isWaConfirmed) ? 'true' : 'false' }};
+
+    if (btnConfirmWa && {{ (!$isPaid && $reservation->status !== 'cancelled') ? 'true' : 'false' }}) {
+        btnConfirmWa.addEventListener('click', function () {
+            fetch("{{ route('reservations.confirm-wa', $reservation->code) }}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                keepalive: true
+            }).catch(err => console.error('confirm-wa error:', err));
+
+            if (isPendingUnconfirmed) {
+                const badge = document.getElementById('orderStatusBadge');
+                if (badge) {
+                    badge.className = 'badge bg-info-subtle text-info-emphasis border border-info-subtle py-1.5 px-2.5';
+                    badge.innerHTML = '<i class="bi bi-hourglass-split me-1"></i> Menunggu Konfirmasi Pembayaran Admin';
+                }
+
+                const notice = document.getElementById('waNoticeBox');
+                if (notice) {
+                    notice.style.backgroundColor = '#EFF6FF';
+                    notice.style.borderColor = '#BFDBFE';
+                    notice.style.color = '#1E40AF';
+                    notice.innerHTML = '<i class="bi bi-check-circle-fill fs-5 text-primary flex-shrink-0 mt-0.5"></i><div><strong>Menunggu Konfirmasi Pembayaran Admin</strong> — Pesanan Anda telah diteruskan. Silakan selesaikan pembayaran bersama Admin melalui WhatsApp.</div>';
+                }
+
+                const btnText = document.getElementById('btnConfirmWaText');
+                if (btnText) {
+                    btnText.textContent = 'Chat Ulang Admin via WhatsApp ({{ $waDisplay }})';
+                }
+            }
+        });
+    }
+
     const countdownEl = document.getElementById('paymentCountdown');
     if (!countdownEl) return;
     const deadlineMs = new Date(countdownEl.dataset.deadline).getTime();

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Field;
 use App\Models\Reservation;
-use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
 use Carbon\Carbon;
@@ -91,8 +90,9 @@ class AdminController extends Controller
         // Today's bookings created on selected date
         $todayBookingsCount = Reservation::whereDate('created_at', $scheduleDate)->count();
 
-        // Pending reservations awaiting WhatsApp payment confirmation
+        // Pending reservations awaiting verification (already confirmed via WhatsApp)
         $pendingReservations = Reservation::where('status', 'pending')
+            ->whereNotNull('wa_confirmed_at')
             ->with(['field', 'user', 'transaction'])
             ->latest()
             ->get();
@@ -153,10 +153,10 @@ class AdminController extends Controller
             })
             ->keyBy('field_id');
 
-        // 2. Semua reservasi pada tanggal yang dipilih ($scheduleDate) dengan format jam string bersih (H:i)
+        // 2. Semua reservasi yang aktif mengunci jadwal pada tanggal terpilih ($scheduleDate)
         $selectedDateReservations = Reservation::with(['user', 'field'])
             ->whereDate('reservation_date', $scheduleDate)
-            ->whereIn('status', ['pending', 'confirmed', 'paid', 'lunas', 'dp'])
+            ->locksSlot()
             ->get()
             ->map(function ($r) {
                 $r->start_str = is_object($r->start_time) ? $r->start_time->format('H:i') : substr($r->start_time, 0, 5);
@@ -1322,41 +1322,5 @@ class AdminController extends Controller
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'max-age=0',
         ]);
-    }
-
-    /**
-     * Update centralized venue settings & dynamic pricing rules
-     */
-    public function updateSettings(Request $request)
-    {
-        $user = auth()->user();
-        if (! $user || ! $user->isAdmin()) {
-            abort(403, 'Unauthorized');
-        }
-
-        $validated = $request->validate([
-            'venue_name' => ['required', 'string', 'max:100'],
-            'venue_address' => ['required', 'string', 'max:255'],
-            'venue_short_address' => ['required', 'string', 'max:150'],
-            'venue_hours' => ['required', 'string', 'max:50'],
-            'admin_whatsapp' => ['required', 'string', 'regex:/^628[0-9]{8,12}$/'],
-            'admin_whatsapp_display' => ['required', 'string', 'max:25'],
-            'maps_url' => ['required', 'url', 'max:500'],
-            'payment_expiry_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
-            'peak_hour_start' => ['required', 'integer', 'min:8', 'max:22'],
-            'futsal_peak_surcharge' => ['required', 'integer', 'min:0'],
-            'badminton_peak_surcharge' => ['required', 'integer', 'min:0'],
-            'weekend_surcharge' => ['required', 'integer', 'min:0'],
-        ], [
-            'admin_whatsapp.regex' => 'Nomor WhatsApp Admin harus diawali 628 (format internasional tanpa +).',
-        ]);
-
-        foreach ($validated as $key => $value) {
-            Setting::setValue($key, $value);
-        }
-
-        ActivityLog::log($user, 'update', 'Setting', 0, 'Updated venue settings and pricing rules');
-
-        return back()->with('success', 'Pengaturan venue, batas waktu pembayaran, dan tarif jam malam/weekend berhasil disimpan!');
     }
 }

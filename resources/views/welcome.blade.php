@@ -5,6 +5,15 @@
 @section('content')
 <div class="container py-4 py-md-5">
 
+    <!-- Tombol Kembali ke Tentang Kami (Di atas Hero Banner) -->
+    <div class="mb-4">
+        <a href="{{ url('/') }}"
+           class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 text-decoration-none"
+           style="display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; border: 1px solid #e2e8f0; background-color: #ffffff; padding: 8px 16px; font-size: 0.875rem; font-weight: 600; color: #334155;">
+            <span>&larr; Kembali ke Tentang Kami</span>
+        </a>
+    </div>
+
     <!-- 1. HERO BANNER MODERN DENGAN GRADASI EMERALD ELEGAN -->
     <div class="hero-banner p-4 p-sm-5 mb-4 rounded-4 shadow-sm text-white position-relative overflow-hidden" 
          style="background: linear-gradient(135deg, #059669 0%, #047857 55%, #0f766e 100%);">
@@ -151,60 +160,72 @@
                 $todaySlots = $field->today_available_slots ?? 8;
             @endphp
             <div class="col-md-6 col-lg-4 field-card-item" data-category="{{ strtolower($field->type) }}">
-                <div class="card h-100 bg-white border shadow-sm rounded-3 d-flex flex-column justify-content-between hover-card position-relative overflow-hidden" 
-                     style="border-top: 4px solid {{ $accentColor }} !important; padding: 1.25rem !important;">
-                    <div>
-                        <!-- Baris Atas: Nama Lapangan & Badge Kategori -->
-                        <div class="d-flex justify-content-between align-items-center mb-1.5">
-                            <h3 class="h6 fw-bold text-dark mb-0 fs-6">{{ $field->name }}</h3>
-                            <span class="badge {{ $isBadminton ? 'bg-info-subtle text-info-emphasis border border-info-subtle' : 'bg-success-subtle text-success border border-success-subtle' }} text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.5px;">
-                                {{ $categoryName }}
-                            </span>
-                        </div>
-
-                        <!-- Baris Tengah: Ringkasan Spesifikasi 1 Baris -->
-                        <div class="text-muted small mb-3" style="font-size: 0.78rem;">
-                            <i class="bi bi-check2-circle text-success me-1"></i>{{ $specSummary }}
-                        </div>
+                <div class="card h-100 bg-white border shadow-sm overflow-hidden rounded-2xl d-flex flex-column hover-card position-relative group" 
+                     style="border-top: 4px solid {{ $accentColor }} !important; border-radius: 16px;">
+                    <!-- Foto Header Lapangan -->
+                    <div class="position-relative overflow-hidden" style="height: 176px; background-color: #f1f5f9;">
+                        @if(stripos($field->type ?? $field->name, 'futsal') !== false)
+                            <img src="{{ asset('images/futsal-arena.jpg') }}" alt="{{ $field->name }}" class="h-44 w-full object-cover transition duration-300 group-hover:scale-105" style="width: 100%; height: 176px; object-fit: cover; display: block;">
+                        @elseif(stripos($field->type ?? $field->name, 'badminton') !== false)
+                            <img src="{{ asset('images/badminton-arena.jpg') }}" alt="{{ $field->name }}" class="h-44 w-full object-cover transition duration-300 group-hover:scale-105" style="width: 100%; height: 176px; object-fit: cover; display: block;">
+                        @endif
+                        <span class="position-absolute top-0 end-0 m-2.5 text-uppercase fw-bold"
+                              style="backdrop-filter: blur(6px); background: {{ $isBadminton ? 'rgba(14, 165, 233, 0.9)' : 'rgba(5, 150, 105, 0.9)' }}; color: #FFFFFF; font-size: 0.68rem; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 9999px;">
+                            {{ $categoryName }}
+                        </span>
                     </div>
 
-                    <div>
-                        <!-- Info Slot Tersedia Hari Ini (WIB) di Atas Garis Pemisah -->
-                        <div class="mb-2 d-flex align-items-center justify-content-between">
-                            @if($todaySlots > 0)
-                                <span class="badge bg-success-subtle text-success border border-success-subtle fw-semibold px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style="font-size: 0.72rem;">
-                                    <span class="pulse-dot"></span>
-                                    <span>Tersedia {{ $todaySlots }} slot hari ini</span>
-                                </span>
-                            @else
-                                <span class="badge bg-secondary-subtle text-muted border fw-semibold px-2 py-0.5 d-inline-flex align-items-center gap-1" style="font-size: 0.72rem;">
-                                    <i class="bi bi-clock-history"></i>
-                                    <span>Slot hari ini penuh</span>
-                                </span>
-                            @endif
-                            <small class="text-muted" style="font-size: 0.7rem;">08:00 - 23:00</small>
-                        </div>
-
-                        <!-- Baris Bawah: Tarif Sewa Sejajar dengan Tombol "Pilih Jadwal" -->
-                        <div class="pt-2.5 border-top d-flex justify-content-between align-items-center gap-2">
-                            <div>
-                                <span class="text-muted d-block" style="font-size: 0.7rem; line-height: 1;">Tarif Sewa</span>
-                                <div class="mt-0.5">
-                                    <span class="fs-5 fw-bolder text-success">Rp {{ number_format($field->price_per_hour, 0, ',', '.') }}</span>
-                                    <span class="text-muted small" style="font-size: 0.72rem;">/ jam</span>
-                                </div>
+                    <div class="p-4 d-flex flex-column justify-content-between flex-grow-1">
+                        <div>
+                            <!-- Baris Atas: Nama Lapangan -->
+                            <div class="d-flex justify-content-between align-items-center mb-1.5">
+                                <h3 class="h6 fw-bold text-dark mb-0 fs-6">{{ $field->name }}</h3>
                             </div>
 
-                            @if($field->status === 'available')
-                                <a href="{{ route('reservations.create', ['field_id' => $field->id]) }}" class="btn btn-primary btn-sm px-3 py-1.5 fw-bold shadow-sm d-inline-flex align-items-center gap-1">
-                                    <span>Pilih Jadwal</span>
-                                    <i class="bi bi-arrow-right"></i>
-                                </a>
-                            @else
-                                <button class="btn btn-secondary btn-sm px-3 py-1.5 fw-semibold" disabled>
-                                    Tidak Tersedia
-                                </button>
-                            @endif
+                            <!-- Baris Tengah: Ringkasan Spesifikasi 1 Baris -->
+                            <div class="text-muted small mb-3" style="font-size: 0.78rem;">
+                                <i class="bi bi-check2-circle text-success me-1"></i>{{ $specSummary }}
+                            </div>
+                        </div>
+
+                        <div>
+                            <!-- Info Slot Tersedia Hari Ini (WIB) di Atas Garis Pemisah -->
+                            <div class="mb-2 d-flex align-items-center justify-content-between">
+                                @if($todaySlots > 0)
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle fw-semibold px-2 py-0.5 d-inline-flex align-items-center gap-1.5" style="font-size: 0.72rem;">
+                                        <span class="pulse-dot"></span>
+                                        <span>Tersedia {{ $todaySlots }} slot hari ini</span>
+                                    </span>
+                                @else
+                                    <span class="badge bg-secondary-subtle text-muted border fw-semibold px-2 py-0.5 d-inline-flex align-items-center gap-1" style="font-size: 0.72rem;">
+                                        <i class="bi bi-clock-history"></i>
+                                        <span>Slot hari ini penuh</span>
+                                    </span>
+                                @endif
+                                <small class="text-muted" style="font-size: 0.7rem;">08:00 - 23:00</small>
+                            </div>
+
+                            <!-- Baris Bawah: Tarif Sewa Sejajar dengan Tombol "Pilih Jadwal" -->
+                            <div class="pt-2.5 border-top d-flex justify-content-between align-items-center gap-2">
+                                <div>
+                                    <span class="text-muted d-block" style="font-size: 0.7rem; line-height: 1;">Tarif Sewa</span>
+                                    <div class="mt-0.5">
+                                        <span class="fs-5 fw-bolder text-success">Rp {{ number_format($field->price_per_hour, 0, ',', '.') }}</span>
+                                        <span class="text-muted small" style="font-size: 0.72rem;">/ jam</span>
+                                    </div>
+                                </div>
+
+                                @if($field->status === 'available')
+                                    <a href="{{ route('reservations.create', ['field_id' => $field->id]) }}" class="btn btn-primary btn-sm px-3 py-1.5 fw-bold shadow-sm d-inline-flex align-items-center gap-1">
+                                        <span>Pilih Jadwal</span>
+                                        <i class="bi bi-arrow-right"></i>
+                                    </a>
+                                @else
+                                    <button class="btn btn-secondary btn-sm px-3 py-1.5 fw-semibold" disabled>
+                                        Tidak Tersedia
+                                    </button>
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>

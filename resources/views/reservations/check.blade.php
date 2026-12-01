@@ -8,13 +8,8 @@
         <div class="col-lg-9 col-xl-8">
 
             <!-- Navigasi Kembali -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <a href="{{ route('home') }}" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-arrow-left me-1"></i> Kembali ke Beranda
-                </a>
-                <a href="{{ route('home') }}#daftar-lapangan" class="btn btn-outline-success btn-sm">
-                    <i class="bi bi-plus-circle me-1"></i> Booking Lapangan Baru
-                </a>
+            <div class="d-flex justify-content-center mb-4 flex justify-center">
+                <x-back-pill :href="url('/beranda')" label="Kembali ke Jadwal & Booking" />
             </div>
 
             <!-- Header Halaman -->
@@ -56,11 +51,8 @@
                         </div>
                     </form>
 
-                    <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top small text-muted">
+                    <div class="mt-3 pt-3 border-top small text-muted">
                         <span><i class="bi bi-info-circle text-success me-1"></i> Format: Kode Booking (<code>RSV-...</code>), Nama Pemesan (misal: Budi / Wilson), atau No. WhatsApp.</span>
-                        <a href="{{ route('home') }}#daftar-lapangan" class="text-success fw-semibold">
-                            <i class="bi bi-plus-circle me-1"></i> Booking Jadwal Baru
-                        </a>
                     </div>
                 </div>
             </div>
@@ -79,7 +71,7 @@
                         @foreach($reservations as $res)
                             @php 
                                 $resTrx = $res->transaction; 
-                                $isLunas = (in_array(strtolower($res->status), ['paid', 'lunas', 'confirmed', 'dp']) || ($resTrx && in_array(strtolower($resTrx->status), ['paid', 'completed'])));
+                                $isLunas = in_array(strtolower($res->status), ['paid', 'lunas', 'confirmed']);
                                 $cName = trim($res->customer_name ?? '');
                                 if (empty($cName) || strcasecmp($cName, 'admin') === 0) {
                                     if ($res->user && ! $res->user->isAdmin()) {
@@ -185,11 +177,17 @@
                                                     <i class="bi bi-eye me-1"></i> {{ $isLunas ? 'Lihat Bukti Lunas' : 'Rincian Pesanan' }}
                                                 </a>
                                                 @if($isLunas)
-                                                    <a href="{{ route('reservations.ticket', $res) }}?code={{ $res->code }}" target="_blank" class="btn btn-outline-secondary btn-sm" title="Cetak Struk / Simpan Bukti">
-                                                        <i class="bi bi-printer me-1"></i> Cetak
+                                                    <a href="{{ route('reservations.ticket', $res) }}?code={{ $res->code }}" target="_blank" class="btn btn-outline-success btn-sm fw-semibold" title="Cetak Struk Bukti Booking">
+                                                        <i class="bi bi-printer me-1"></i> Cetak Struk Bukti Booking
                                                     </a>
                                                 @endif
                                             </div>
+                                            @if(!$isLunas)
+                                                <div class="mt-2 p-2 rounded border bg-light text-muted text-start" style="font-size: 0.74rem; line-height: 1.45;">
+                                                    <i class="bi bi-info-circle text-secondary me-1"></i>
+                                                    Struk bukti booking hanya dapat dicetak setelah pembayaran dikonfirmasi Lunas (melalui WhatsApp Admin atau pembayaran langsung di Kasir).
+                                                </div>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -217,9 +215,6 @@
                             <div class="d-flex flex-wrap justify-content-center gap-2">
                                 <a href="{{ route('reservations.check') }}" class="btn btn-outline-secondary btn-sm px-3 py-2">
                                     <i class="bi bi-arrow-repeat me-1"></i> Cari Ulang
-                                </a>
-                                <a href="{{ route('home') }}#daftar-lapangan" class="btn btn-primary btn-sm px-3 py-2">
-                                    <i class="bi bi-plus-circle me-1"></i> Booking Lapangan Baru
                                 </a>
                                 <a href="https://wa.me/6281384665386?text={{ urlencode('Halo Admin SM Sport Center Pasar Minggu, saya butuh bantuan cek status booking saya: ' . $query) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm px-3 py-2">
                                     <i class="bi bi-whatsapp me-1"></i> Bantuan Admin

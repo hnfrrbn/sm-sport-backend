@@ -9,7 +9,7 @@
             
             <!-- Tombol Kembali ke Beranda -->
             <div class="mb-3">
-                <a href="{{ route('home') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1.5 shadow-none">
+                <a href="{{ route('beranda') }}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1.5 shadow-none">
                     <i class="bi bi-arrow-left"></i>
                     <span>Kembali ke Beranda</span>
                 </a>
@@ -120,7 +120,7 @@
                 <!-- Footer Informasi Pengunjung -->
                 <div class="mt-4 pt-3 border-top text-center">
                     <p class="text-muted small mb-0">
-                        Bukan admin? <a href="{{ route('home') }}" class="text-success fw-bold text-decoration-none">Kembali ke Pemesanan Lapangan</a>.
+                        Bukan admin? <a href="{{ route('beranda') }}" class="text-success fw-bold text-decoration-none">Kembali ke Pemesanan Lapangan</a>.
                     </p>
                 </div>
             </div>

@@ -15,7 +15,7 @@
                 <p class="text-muted small mb-4">
                     Sistem mendeteksi terlalu banyak permintaan dalam waktu singkat. Mohon tunggu 1 menit lalu coba kembali.
                 </p>
-                <a href="{{ route('home') }}" class="btn btn-primary px-4 fw-semibold">
+                <a href="{{ route('beranda') }}" class="btn btn-primary px-4 fw-semibold">
                     <i class="bi bi-house-door me-1"></i> Kembali ke Beranda
                 </a>
             </div>
