@@ -1011,7 +1011,7 @@ document.addEventListener('DOMContentLoaded', function () {
         hiddenEndTime.value = eStr;
 
         btnSubmitBooking.disabled = false;
-        btnSubmitBooking.innerHTML = 'Lanjutkan ke Pembayaran';
+        btnSubmitBooking.innerHTML = 'Lanjut ke Konfirmasi Booking';
     }
 
     // Initial load

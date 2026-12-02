@@ -152,21 +152,15 @@
             </div>
 
             @if(!$isPaid && $reservation->status !== 'cancelled')
-                <!-- KOTAK BATAS WAKTU -->
-                @if($deadlineIso)
-                    <div class="alert alert-warning border border-warning-subtle shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                <!-- KOTAK BATAS WAKTU (HANYA SAAT BELUM KONFIRMASI WA) -->
+                @if($deadlineIso && !$isWaConfirmed)
+                    <div id="deadlineAlertBox" class="alert alert-warning border border-warning-subtle shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                         <div class="d-flex align-items-center gap-2 small">
                             <i class="bi bi-hourglass-split text-warning-emphasis fs-5"></i>
                             <span id="deadlineText">
-                                @if(!$isWaConfirmed)
-                                    <strong>Tahan Slot Sementara (10 Menit):</strong>
-                                    Konfirmasi via WhatsApp sebelum
-                                    <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong> agar jadwal tidak terlepas.
-                                @else
-                                    <strong>Batas Konfirmasi Pembayaran:</strong>
-                                    Selesaikan pembayaran dengan Admin sebelum
-                                    <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong>.
-                                @endif
+                                <strong>Tahan Slot Sementara (10 Menit):</strong>
+                                Konfirmasi via WhatsApp sebelum
+                                <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong> agar jadwal tidak terlepas.
                             </span>
                         </div>
                         <span class="badge bg-warning text-dark font-monospace fs-6 px-2.5 py-1" id="paymentCountdown" data-deadline="{{ $deadlineIso }}">--:--</span>
@@ -175,20 +169,20 @@
 
                 <!-- PEMBERITAHUAN SINGKAT KONFIRMASI WA -->
                 @if(!$isWaConfirmed)
-                    <div id="waNoticeBox" class="alert border shadow-sm small mb-3 d-flex align-items-start gap-2.5" style="background-color: #FFFBEB; border-color: #FDE68A !important; color: #92400E;">
+                    <div id="waPendingBox" class="alert border shadow-sm small mb-3 d-flex align-items-start gap-2.5" style="background-color: #FFFBEB; border-color: #FDE68A !important; color: #92400E;">
                         <i class="bi bi-exclamation-circle-fill fs-5 text-warning flex-shrink-0 mt-0.5"></i>
                         <div>
                             Klik tombol <strong>Konfirmasi Pesanan via WhatsApp</strong> di bawah untuk meneruskan pesanan Anda ke Admin dan mendapatkan info pembayaran.
                         </div>
                     </div>
-                @else
-                    <div id="waNoticeBox" class="alert border shadow-sm small mb-3 d-flex align-items-start gap-2.5" style="background-color: #EFF6FF; border-color: #BFDBFE !important; color: #1E40AF;">
-                        <i class="bi bi-check-circle-fill fs-5 text-primary flex-shrink-0 mt-0.5"></i>
-                        <div>
-                            <strong>Menunggu Konfirmasi Pembayaran Admin</strong> — Pesanan Anda telah diteruskan. Silakan selesaikan pembayaran bersama Admin melalui WhatsApp.
-                        </div>
-                    </div>
                 @endif
+
+                <div id="waConfirmedBox" class="alert border shadow-sm small mb-3 {{ $isWaConfirmed ? 'd-flex' : 'd-none' }} align-items-start gap-2.5" style="background-color: #ECFDF5; border-color: #A7F3D0 !important; color: #065F46;">
+                    <i class="bi bi-check-circle-fill fs-5 text-success flex-shrink-0 mt-0.5"></i>
+                    <div>
+                        <strong>Konfirmasi WhatsApp Terkirim</strong> — Silakan selesaikan pembayaran di chat WhatsApp Admin agar pesanan segera diverifikasi Lunas.
+                    </div>
+                </div>
             @endif
 
             <!-- TOMBOL UTAMA KONFIRMASI WHATSAPP ADMIN -->
@@ -278,9 +272,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnConfirmWa = document.getElementById('btnConfirmWa');
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : "{{ csrf_token() }}";
-    const isPendingUnconfirmed = {{ (!$isPaid && $reservation->status !== 'cancelled' && !$isWaConfirmed) ? 'true' : 'false' }};
+    const isActivePending = {{ (!$isPaid && $reservation->status !== 'cancelled') ? 'true' : 'false' }};
+    let hasConfirmedWa = {{ $isWaConfirmed ? 'true' : 'false' }};
+    let countdownInterval = null;
 
-    if (btnConfirmWa && {{ (!$isPaid && $reservation->status !== 'cancelled') ? 'true' : 'false' }}) {
+    if (btnConfirmWa && isActivePending) {
         btnConfirmWa.addEventListener('click', function () {
             fetch("{{ route('reservations.confirm-wa', $reservation->code) }}", {
                 method: 'POST',
@@ -292,19 +288,36 @@ document.addEventListener('DOMContentLoaded', function () {
                 keepalive: true
             }).catch(err => console.error('confirm-wa error:', err));
 
-            if (isPendingUnconfirmed) {
+            if (!hasConfirmedWa) {
+                hasConfirmedWa = true;
+
+                if (countdownInterval) {
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
+                }
+
+                const deadlineBox = document.getElementById('deadlineAlertBox');
+                if (deadlineBox) {
+                    deadlineBox.classList.remove('d-flex');
+                    deadlineBox.classList.add('d-none');
+                }
+
                 const badge = document.getElementById('orderStatusBadge');
                 if (badge) {
                     badge.className = 'badge bg-info-subtle text-info-emphasis border border-info-subtle py-1.5 px-2.5';
                     badge.innerHTML = '<i class="bi bi-hourglass-split me-1"></i> Menunggu Konfirmasi Pembayaran Admin';
                 }
 
-                const notice = document.getElementById('waNoticeBox');
-                if (notice) {
-                    notice.style.backgroundColor = '#EFF6FF';
-                    notice.style.borderColor = '#BFDBFE';
-                    notice.style.color = '#1E40AF';
-                    notice.innerHTML = '<i class="bi bi-check-circle-fill fs-5 text-primary flex-shrink-0 mt-0.5"></i><div><strong>Menunggu Konfirmasi Pembayaran Admin</strong> — Pesanan Anda telah diteruskan. Silakan selesaikan pembayaran bersama Admin melalui WhatsApp.</div>';
+                const pendingBox = document.getElementById('waPendingBox');
+                if (pendingBox) {
+                    pendingBox.classList.remove('d-flex');
+                    pendingBox.classList.add('d-none');
+                }
+
+                const confirmedBox = document.getElementById('waConfirmedBox');
+                if (confirmedBox) {
+                    confirmedBox.classList.remove('d-none');
+                    confirmedBox.classList.add('d-flex');
                 }
 
                 const btnText = document.getElementById('btnConfirmWaText');
@@ -325,6 +338,10 @@ document.addEventListener('DOMContentLoaded', function () {
             countdownEl.textContent = '00:00';
             countdownEl.classList.remove('bg-warning', 'text-dark');
             countdownEl.classList.add('bg-danger', 'text-white');
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
             return;
         }
         const totalSec = Math.floor(diff / 1000);
@@ -334,7 +351,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     updateCountdown();
-    setInterval(updateCountdown, 1000);
+    countdownInterval = setInterval(updateCountdown, 1000);
 });
 </script>
 @endpush
