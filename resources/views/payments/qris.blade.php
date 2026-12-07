@@ -34,9 +34,11 @@
                     </div>
 
                     <div class="d-grid gap-2">
-                        <button id="simulatePaid" class="btn btn-success btn-lg">
-                            <i class="bi bi-check-circle"></i> Simulasikan Pembayaran (PAID)
-                        </button>
+                        @if(app()->environment(['local', 'testing']))
+                            <button id="simulatePaid" class="btn btn-success btn-lg">
+                                <i class="bi bi-check-circle"></i> Simulasikan Pembayaran (PAID)
+                            </button>
+                        @endif
                         <a href="{{ route('transactions.show', $transaction->id) }}" class="btn btn-outline-secondary btn-lg">
                             <i class="bi bi-arrow-left"></i> Kembali
                         </a>
@@ -61,7 +63,8 @@
         setTimeout(checkStatus, 3000);
     }
 
-    document.getElementById('simulatePaid').addEventListener('click', async () => {
+    @if(app()->environment(['local', 'testing']))
+    document.getElementById('simulatePaid')?.addEventListener('click', async () => {
         await fetch('/payments/qris/webhook', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
@@ -69,6 +72,7 @@
         });
         checkStatus();
     });
+    @endif
 
     checkStatus();
 </script>

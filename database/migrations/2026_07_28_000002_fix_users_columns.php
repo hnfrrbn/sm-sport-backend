@@ -16,22 +16,38 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('users', function (Blueprint $table) {
-            if (!Schema::hasColumn('users', 'phone')) {
-                if (Schema::hasColumn('users', 'no_hp')) {
+        $isMysql = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+
+        if (!Schema::hasColumn('users', 'phone')) {
+            if (Schema::hasColumn('users', 'no_hp')) {
+                if ($isMysql) {
                     DB::statement('ALTER TABLE `users` CHANGE COLUMN `no_hp` `phone` VARCHAR(20) NULL');
                 } else {
-                    $table->string('phone')->nullable()->after('password');
+                    Schema::table('users', function (Blueprint $table) {
+                        $table->renameColumn('no_hp', 'phone');
+                    });
                 }
+            } else {
+                Schema::table('users', function (Blueprint $table) {
+                    $table->string('phone')->nullable()->after('password');
+                });
             }
+        }
 
-            if (!Schema::hasColumn('users', 'address')) {
+        if (!Schema::hasColumn('users', 'address')) {
+            Schema::table('users', function (Blueprint $table) {
                 $table->text('address')->nullable()->after('role');
-            }
-        });
+            });
+        }
 
         if (Schema::hasColumn('users', 'role')) {
-            DB::statement("ALTER TABLE `users` MODIFY COLUMN `role` VARCHAR(50) NOT NULL DEFAULT 'customer'");
+            if ($isMysql) {
+                DB::statement("ALTER TABLE `users` MODIFY COLUMN `role` VARCHAR(50) NOT NULL DEFAULT 'customer'");
+            } else {
+                Schema::table('users', function (Blueprint $table) {
+                    $table->string('role', 50)->default('customer')->change();
+                });
+            }
         }
     }
 
@@ -44,18 +60,32 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('users', function (Blueprint $table) {
-            if (Schema::hasColumn('users', 'address')) {
-                $table->dropColumn('address');
-            }
+        $isMysql = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
 
-            if (Schema::hasColumn('users', 'phone') && !Schema::hasColumn('users', 'no_hp')) {
+        if (Schema::hasColumn('users', 'address')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->dropColumn('address');
+            });
+        }
+
+        if (Schema::hasColumn('users', 'phone') && !Schema::hasColumn('users', 'no_hp')) {
+            if ($isMysql) {
                 DB::statement('ALTER TABLE `users` CHANGE COLUMN `phone` `no_hp` VARCHAR(20) NULL');
+            } else {
+                Schema::table('users', function (Blueprint $table) {
+                    $table->renameColumn('phone', 'no_hp');
+                });
             }
-        });
+        }
 
         if (Schema::hasColumn('users', 'role')) {
-            DB::statement("ALTER TABLE `users` MODIFY COLUMN `role` VARCHAR(50) NOT NULL DEFAULT 'customer'");
+            if ($isMysql) {
+                DB::statement("ALTER TABLE `users` MODIFY COLUMN `role` VARCHAR(50) NOT NULL DEFAULT 'customer'");
+            } else {
+                Schema::table('users', function (Blueprint $table) {
+                    $table->string('role', 50)->default('customer')->change();
+                });
+            }
         }
     }
 };

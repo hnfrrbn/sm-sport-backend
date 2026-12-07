@@ -28,7 +28,7 @@ return new class extends Migration
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL,
                     reservation_id INTEGER,
-                    transaction_code VARCHAR(255) UNIQUE,
+                    transaction_code VARCHAR(255),
                     amount NUMERIC(10,2) NOT NULL,
                     payment_method VARCHAR(100) DEFAULT NULL,
                     status VARCHAR(50) DEFAULT 'pending',
@@ -46,6 +46,7 @@ SQL
 
             DB::statement('DROP TABLE transactions');
             DB::statement('ALTER TABLE transactions_new RENAME TO transactions');
+            DB::statement('CREATE UNIQUE INDEX transactions_transaction_code_unique ON transactions (transaction_code)');
             DB::statement('PRAGMA foreign_keys = ON');
 
             return;

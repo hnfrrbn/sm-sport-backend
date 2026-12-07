@@ -60,8 +60,12 @@
             });
             const data = await res.json();
             if (data.ok) {
-                document.getElementById('instruction').innerHTML = `<div class="alert alert-info">Silakan buka aplikasi ${provider.toUpperCase()} atau kunjungi <a href="${data.deeplink}">deeplink pembayaran</a>.</div><div class="mt-2"><button id="simulate" class="btn btn-success">Simulasikan Pembayaran (PAID)</button></div>`;
-                document.getElementById('simulate').addEventListener('click', async () => {
+                const simulateBtnHtml = @json(app()->environment(['local', 'testing']))
+                    ? '<div class="mt-2"><button id="simulate" class="btn btn-success">Simulasikan Pembayaran (PAID)</button></div>'
+                    : '';
+
+                document.getElementById('instruction').innerHTML = `<div class="alert alert-info">Silakan buka aplikasi ${provider.toUpperCase()} atau kunjungi <a href="${data.deeplink}">deeplink pembayaran</a>.</div>${simulateBtnHtml}`;
+                document.getElementById('simulate')?.addEventListener('click', async () => {
                     await fetch('/payments/ewallet/webhook', { method:'POST', headers:{ 'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}' }, body: JSON.stringify({ transaction_code: '{{ $transaction->transaction_code }}', status: 'PAID' }) });
                     // poll
                     checkStatus();

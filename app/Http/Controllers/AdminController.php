@@ -9,6 +9,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -631,91 +632,105 @@ class AdminController extends Controller
         $field = Field::findOrFail($validated['field_id']);
         $repeatWeeks = max(1, min(8, (int) ($validated['repeat_weeks'] ?? 1)));
         $baseDate = Carbon::parse($validated['reservation_date'], 'Asia/Jakarta');
-
-        // Check for conflicting reservations across all requested weeks (minute-precision, non-cancelled)
-        for ($w = 0; $w < $repeatWeeks; $w++) {
-            $targetDateStr = $baseDate->copy()->addWeeks($w)->toDateString();
-            $conflict = Reservation::where('field_id', $field->id)
-                ->whereDate('reservation_date', $targetDateStr)
-                ->where('status', '!=', 'cancelled')
-                ->where('start_time', '<', $endTime->format('H:i:s'))
-                ->where('end_time', '>', $startTime->format('H:i:s'))
-                ->orderBy('start_time', 'asc')
-                ->first();
-
-            if ($conflict) {
-                $cStart = Carbon::parse($conflict->start_time)->format('H:i');
-                $cEnd = Carbon::parse($conflict->end_time)->format('H:i');
-                return back()->withErrors([
-                    'time_conflict' => "Jadwal bentrok pada tanggal {$targetDateStr} dengan pesanan yang sudah ada pada pukul {$cStart} - {$cEnd} WIB.",
-                ])->withInput();
-            }
-        }
-
-        // Find or create customer account
-        $cleanPhone = preg_replace('/[^0-9]/', '', $validated['customer_phone']);
-        $customerUser = User::where('phone', $cleanPhone)->orWhere('phone', $validated['customer_phone'])->first();
-
-        if (! $customerUser) {
-            $customerUser = User::create([
-                'name' => $validated['customer_name'],
-                'email' => 'walkin_' . time() . '_' . rand(100, 999) . '@smsport.local',
-                'password' => bcrypt('walkin' . rand(1000, 9999)),
-                'phone' => $validated['customer_phone'],
-                'role' => 'customer',
-                'status' => 'active',
-            ]);
-        }
-
         $durationHours = round($totalMinutes / 60, 2);
-        $firstReservation = null;
 
-        for ($w = 0; $w < $repeatWeeks; $w++) {
-            $targetDateStr = $baseDate->copy()->addWeeks($w)->toDateString();
-            $totalPrice = $field->calculateDynamicPrice($targetDateStr, $startTime->format('H:i:s'), $endTime->format('H:i:s'));
-            $prefix = $repeatWeeks > 1 ? 'MBR-' : 'WLK-';
-            $bookingCode = $prefix . date('ymd') . '-' . strtoupper(Str::random(4));
+        $result = DB::transaction(function () use ($field, $validated, $repeatWeeks, $baseDate, $startTime, $endTime, $durationHours, $admin) {
+            // Serialize concurrent bookings on this field across all requested weeks
+            $lockedField = Field::whereKey($field->id)->lockForUpdate()->firstOrFail();
 
-            $reservation = Reservation::create([
-                'user_id' => $customerUser->id,
-                'field_id' => $field->id,
-                'reservation_date' => $targetDateStr,
-                'start_time' => $startTime->format('H:i:s'),
-                'end_time' => $endTime->format('H:i:s'),
-                'duration_hours' => $durationHours,
-                'total_price' => $totalPrice,
-                'status' => $validated['payment_status'] === 'paid' ? 'confirmed' : 'pending',
-                'booking_code' => $bookingCode,
-                'customer_name' => $validated['customer_name'],
-                'customer_phone' => $validated['customer_phone'],
-                'notes' => $repeatWeeks > 1
-                    ? trim(($validated['notes'] ?? '') . " [Member Rutin Minggu " . ($w + 1) . "/{$repeatWeeks}]")
-                    : ($validated['notes'] ?? null),
-            ]);
+            for ($w = 0; $w < $repeatWeeks; $w++) {
+                $targetDateStr = $baseDate->copy()->addWeeks($w)->toDateString();
+                $conflict = Reservation::findOverlappingForField(
+                    $lockedField->id,
+                    $targetDateStr,
+                    $startTime->format('H:i:s'),
+                    $endTime->format('H:i:s')
+                );
 
-            if (! $firstReservation) {
-                $firstReservation = $reservation;
+                if ($conflict) {
+                    return [
+                        'conflict' => $conflict,
+                        'date' => $targetDateStr,
+                    ];
+                }
             }
 
-            Transaction::create([
-                'user_id' => $customerUser->id,
-                'reservation_id' => $reservation->id,
-                'transaction_code' => 'TRX-' . strtoupper(Str::random(8)),
-                'amount' => $totalPrice,
-                'payment_method' => $validated['payment_method'],
-                'status' => $validated['payment_status'] === 'paid' ? 'paid' : 'pending',
-                'payment_date' => $validated['payment_status'] === 'paid' ? now() : null,
-                'description' => ($repeatWeeks > 1 ? "Booking member rutin ({$repeatWeeks} minggu) " : 'Booking manual kasir (walk-in) ') . "untuk {$field->name} - {$validated['customer_name']}",
-            ]);
+            // Find or create customer account
+            $cleanPhone = preg_replace('/[^0-9]/', '', $validated['customer_phone']);
+            $customerUser = User::where('phone', $cleanPhone)->orWhere('phone', $validated['customer_phone'])->first();
 
-            ActivityLog::log(
-                $admin,
-                'create',
-                'Reservation',
-                $reservation->id,
-                "Created manual reservation {$bookingCode} for {$validated['customer_name']}"
-            );
+            if (! $customerUser) {
+                $customerUser = User::create([
+                    'name' => $validated['customer_name'],
+                    'email' => 'walkin_' . time() . '_' . rand(100, 999) . '@smsport.local',
+                    'password' => bcrypt('walkin' . rand(1000, 9999)),
+                    'phone' => $validated['customer_phone'],
+                    'role' => 'customer',
+                    'status' => 'active',
+                ]);
+            }
+
+            $firstReservation = null;
+
+            for ($w = 0; $w < $repeatWeeks; $w++) {
+                $targetDateStr = $baseDate->copy()->addWeeks($w)->toDateString();
+                $totalPrice = $lockedField->calculateDynamicPrice($targetDateStr, $startTime->format('H:i:s'), $endTime->format('H:i:s'));
+                $prefix = $repeatWeeks > 1 ? 'MBR-' : 'WLK-';
+                $bookingCode = $prefix . date('ymd') . '-' . strtoupper(Str::random(4));
+
+                $reservation = Reservation::create([
+                    'user_id' => $customerUser->id,
+                    'field_id' => $lockedField->id,
+                    'reservation_date' => $targetDateStr,
+                    'start_time' => $startTime->format('H:i:s'),
+                    'end_time' => $endTime->format('H:i:s'),
+                    'duration_hours' => $durationHours,
+                    'total_price' => $totalPrice,
+                    'status' => $validated['payment_status'] === 'paid' ? 'confirmed' : 'pending',
+                    'booking_code' => $bookingCode,
+                    'customer_name' => $validated['customer_name'],
+                    'customer_phone' => $validated['customer_phone'],
+                    'notes' => $repeatWeeks > 1
+                        ? trim(($validated['notes'] ?? '') . " [Member Rutin Minggu " . ($w + 1) . "/{$repeatWeeks}]")
+                        : ($validated['notes'] ?? null),
+                ]);
+
+                if (! $firstReservation) {
+                    $firstReservation = $reservation;
+                }
+
+                Transaction::create([
+                    'user_id' => $customerUser->id,
+                    'reservation_id' => $reservation->id,
+                    'transaction_code' => 'TRX-' . strtoupper(Str::random(8)),
+                    'amount' => $totalPrice,
+                    'payment_method' => $validated['payment_method'],
+                    'status' => $validated['payment_status'] === 'paid' ? 'paid' : 'pending',
+                    'payment_date' => $validated['payment_status'] === 'paid' ? now() : null,
+                    'description' => ($repeatWeeks > 1 ? "Booking member rutin ({$repeatWeeks} minggu) " : 'Booking manual kasir (walk-in) ') . "untuk {$lockedField->name} - {$validated['customer_name']}",
+                ]);
+
+                ActivityLog::log(
+                    $admin,
+                    'create',
+                    'Reservation',
+                    $reservation->id,
+                    "Created manual reservation {$bookingCode} for {$validated['customer_name']}"
+                );
+            }
+
+            return ['first_reservation' => $firstReservation];
+        });
+
+        if (isset($result['conflict'])) {
+            $cStart = Carbon::parse($result['conflict']->start_time)->format('H:i');
+            $cEnd = Carbon::parse($result['conflict']->end_time)->format('H:i');
+            return back()->withErrors([
+                'time_conflict' => "Jadwal bentrok pada tanggal {$result['date']} dengan pesanan yang sudah ada pada pukul {$cStart} - {$cEnd} WIB.",
+            ])->withInput();
         }
+
+        $firstReservation = $result['first_reservation'];
 
         if ($repeatWeeks > 1) {
             return redirect()->route('admin.dashboard')->with([
@@ -757,8 +772,6 @@ class AdminController extends Controller
             'status.required' => 'Status pembayaran wajib dipilih.',
         ]);
 
-        $field = Field::findOrFail($validated['field_id']);
-        
         // Parse waktu & hitung jam selesai (presisi menit)
         $startCarbon = Carbon::parse($validated['start_time']);
         $startTimeStr = $startCarbon->format('H:i:s');
@@ -766,83 +779,108 @@ class AdminController extends Controller
         $endCarbon = $startCarbon->copy()->addMinutes((int) round($durationHours * 60));
         $endTimeStr = $endCarbon->format('H:i:s');
 
-        // VALIDASI ANTI-BENTROK:
-        // Cek apakah lapangan dan jam tujuan bentrok dengan pesanan aktif lain (mengabaikan ID reservasi ini)
-        if ($validated['status'] !== 'cancelled') {
-            $clash = Reservation::where('id', '!=', $reservation->id)
-                ->where('field_id', $field->id)
-                ->whereDate('reservation_date', $validated['reservation_date'])
-                ->where('status', '!=', 'cancelled')
-                ->where(function ($query) use ($startTimeStr, $endTimeStr) {
-                    $query->where('start_time', '<', $endTimeStr)
-                          ->where('end_time', '>', $startTimeStr);
-                })
-                ->first();
+        $result = DB::transaction(function () use ($reservation, $validated, $startTimeStr, $endTimeStr, $durationHours, $user, $startCarbon, $endCarbon) {
+            // Lock involved fields in ascending ID order to avoid deadlocks when moving between fields
+            $fieldIds = collect([$reservation->field_id, (int) $validated['field_id']])->unique()->sort()->values();
+            Field::whereIn('id', $fieldIds)->orderBy('id')->lockForUpdate()->get();
 
-            if ($clash) {
-                $clashStart = Carbon::parse($clash->start_time)->format('H:i');
-                $clashEnd = Carbon::parse($clash->end_time)->format('H:i');
-                $clashName = $clash->customer_name ?: ($clash->user?->name ?? 'Pelanggan');
-                return back()->withInput()->with('error', "Jadwal bentrok! Lapangan {$field->name} pada tanggal {$validated['reservation_date']} jam {$clashStart} - {$clashEnd} WIB sudah dipesan dan berstatus Lunas oleh {$clashName} ({$clash->code}). Silakan pilih lapangan, tanggal, atau jam main lain.");
+            $lockedField = Field::findOrFail($validated['field_id']);
+            $lockedReservation = Reservation::with(['field', 'transaction'])->whereKey($reservation->id)->lockForUpdate()->firstOrFail();
+
+            // VALIDASI ANTI-BENTROK:
+            if ($validated['status'] !== 'cancelled') {
+                $clash = Reservation::findOverlappingForField(
+                    $lockedField->id,
+                    $validated['reservation_date'],
+                    $startTimeStr,
+                    $endTimeStr,
+                    ignoreReservationId: $lockedReservation->id
+                );
+
+                if ($clash) {
+                    return [
+                        'clash' => $clash,
+                        'field' => $lockedField,
+                    ];
+                }
             }
-        }
 
-        // Hitung ulang total tagihan otomatis berdasarkan tarif per jam dinamis (peak/weekend) dan durasi terbaru
-        $newTotalPrice = $field->calculateDynamicPrice($validated['reservation_date'], $startTimeStr, $endTimeStr);
+            // Hitung ulang total tagihan otomatis berdasarkan tarif per jam dinamis (peak/weekend) dan durasi terbaru
+            $newTotalPrice = $lockedField->calculateDynamicPrice($validated['reservation_date'], $startTimeStr, $endTimeStr);
 
-        $oldDate = Carbon::parse($reservation->reservation_date)->format('Y-m-d');
-        $oldField = $reservation->field?->name ?? 'Lapangan';
-        $oldStartTimeStr = is_object($reservation->start_time) ? $reservation->start_time->format('H:i') : substr($reservation->start_time, 0, 5);
-        $oldEndTimeStr = is_object($reservation->end_time) ? $reservation->end_time->format('H:i') : substr($reservation->end_time, 0, 5);
-        $oldTime = $oldStartTimeStr . '-' . $oldEndTimeStr;
+            $oldDate = Carbon::parse($lockedReservation->reservation_date)->format('Y-m-d');
+            $oldField = $lockedReservation->field?->name ?? 'Lapangan';
+            $oldStartTimeStr = is_object($lockedReservation->start_time) ? $lockedReservation->start_time->format('H:i') : substr($lockedReservation->start_time, 0, 5);
+            $oldEndTimeStr = is_object($lockedReservation->end_time) ? $lockedReservation->end_time->format('H:i') : substr($lockedReservation->end_time, 0, 5);
+            $oldTime = $oldStartTimeStr . '-' . $oldEndTimeStr;
 
-        // Update data reservasi
-        $reservation->customer_name = $validated['customer_name'];
-        $reservation->customer_phone = $validated['customer_phone'];
-        $reservation->field_id = $field->id;
-        $reservation->reservation_date = $validated['reservation_date'];
-        $reservation->start_time = $startTimeStr;
-        $reservation->end_time = $endTimeStr;
-        $reservation->duration_hours = $durationHours;
-        $reservation->total_price = $newTotalPrice;
-        $reservation->status = $validated['status'];
-        $reservation->notes = $validated['notes'] ?? null;
+            // Update data reservasi
+            $lockedReservation->customer_name = $validated['customer_name'];
+            $lockedReservation->customer_phone = $validated['customer_phone'];
+            $lockedReservation->field_id = $lockedField->id;
+            $lockedReservation->reservation_date = $validated['reservation_date'];
+            $lockedReservation->start_time = $startTimeStr;
+            $lockedReservation->end_time = $endTimeStr;
+            $lockedReservation->duration_hours = $durationHours;
+            $lockedReservation->total_price = $newTotalPrice;
+            $lockedReservation->status = $validated['status'];
+            $lockedReservation->notes = $validated['notes'] ?? null;
 
-        if ($validated['status'] === 'confirmed') {
-            $reservation->amount_paid = $newTotalPrice;
-            $reservation->remaining_amount = 0;
-            $reservation->paid_at = $reservation->paid_at ?: Carbon::now('Asia/Jakarta');
-        } elseif ($validated['status'] === 'cancelled') {
-            $reservation->cancelled_at = Carbon::now('Asia/Jakarta');
-            $reservation->cancellation_reason = 'Dibatalkan oleh Admin via Edit/Reschedule';
-        }
-
-        $reservation->save();
-
-        // Sinkronisasi ke Transaction terkait jika ada
-        if ($reservation->transaction) {
-            $trx = $reservation->transaction;
-            $trx->amount = $newTotalPrice;
             if ($validated['status'] === 'confirmed') {
-                $trx->amount_paid = $newTotalPrice;
-                $trx->remaining_amount = 0;
-                $trx->status = 'completed';
-                $trx->paid_at = $trx->paid_at ?: Carbon::now('Asia/Jakarta');
+                $lockedReservation->amount_paid = $newTotalPrice;
+                $lockedReservation->remaining_amount = 0;
+                $lockedReservation->paid_at = $lockedReservation->paid_at ?: Carbon::now('Asia/Jakarta');
             } elseif ($validated['status'] === 'cancelled') {
-                $trx->status = 'cancelled';
-            } elseif ($validated['status'] === 'pending') {
-                $trx->status = 'pending';
+                $lockedReservation->cancelled_at = Carbon::now('Asia/Jakarta');
+                $lockedReservation->cancellation_reason = 'Dibatalkan oleh Admin via Edit/Reschedule';
             }
-            $trx->save();
+
+            $lockedReservation->save();
+
+            // Sinkronisasi ke Transaction terkait jika ada
+            if ($lockedReservation->transaction) {
+                $trx = $lockedReservation->transaction;
+                $trx->amount = $newTotalPrice;
+                if ($validated['status'] === 'confirmed') {
+                    $trx->amount_paid = $newTotalPrice;
+                    $trx->remaining_amount = 0;
+                    $trx->status = 'completed';
+                    $trx->paid_at = $trx->paid_at ?: Carbon::now('Asia/Jakarta');
+                } elseif ($validated['status'] === 'cancelled') {
+                    $trx->status = 'cancelled';
+                } elseif ($validated['status'] === 'pending') {
+                    $trx->status = 'pending';
+                }
+                $trx->save();
+            }
+
+            ActivityLog::log(
+                $user,
+                'update',
+                'Reservation',
+                $lockedReservation->id,
+                "Rescheduled pesanan {$lockedReservation->code} dari {$oldField} ({$oldDate} {$oldTime}) ke {$lockedField->name} ({$validated['reservation_date']} {$startCarbon->format('H:i')}-{$endCarbon->format('H:i')})"
+            );
+
+            return [
+                'reservation' => $lockedReservation,
+                'field' => $lockedField,
+                'new_total_price' => $newTotalPrice,
+            ];
+        });
+
+        if (isset($result['clash'])) {
+            $clash = $result['clash'];
+            $field = $result['field'];
+            $clashStart = Carbon::parse($clash->start_time)->format('H:i');
+            $clashEnd = Carbon::parse($clash->end_time)->format('H:i');
+            $clashName = $clash->customer_name ?: ($clash->user?->name ?? 'Pelanggan');
+            return back()->withInput()->with('error', "Jadwal bentrok! Lapangan {$field->name} pada tanggal {$validated['reservation_date']} jam {$clashStart} - {$clashEnd} WIB sudah dipesan dan berstatus Lunas oleh {$clashName} ({$clash->code}). Silakan pilih lapangan, tanggal, atau jam main lain.");
         }
 
-        ActivityLog::log(
-            $user, 
-            'update', 
-            'Reservation', 
-            $reservation->id, 
-            "Rescheduled pesanan {$reservation->code} dari {$oldField} ({$oldDate} {$oldTime}) ke {$field->name} ({$validated['reservation_date']} {$startCarbon->format('H:i')}-{$endCarbon->format('H:i')})"
-        );
+        $reservation = $result['reservation'];
+        $field = $result['field'];
+        $newTotalPrice = $result['new_total_price'];
 
         return back()->with('success', "Berhasil mengubah jadwal / data pesanan {$reservation->code}! Jadwal kini dipindahkan ke {$field->name} ({$validated['reservation_date']} {$startCarbon->format('H:i')} - {$endCarbon->format('H:i')} WIB) dengan total tagihan Rp " . number_format($newTotalPrice, 0, ',', '.') . ".");
     }

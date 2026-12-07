@@ -69,18 +69,20 @@
             const data = await res.json();
 
             if (data.ok) {
+                const simulateBtnHtml = @json(app()->environment(['local', 'testing']))
+                    ? '<div class="mt-3"><button id="simulate-va-paid" class="btn btn-success">Simulasikan Pembayaran (PAID)</button></div>'
+                    : '';
+
                 document.getElementById('va-instruction').innerHTML = `
                     <div class="alert alert-info text-start">
                         <div class="fw-bold mb-2">Pembayaran via ${bank.toUpperCase()}</div>
                         <div>${data.instruction}</div>
                         <div class="mt-2"><strong>Nomor VA:</strong> ${data.va_number}</div>
-                        <div class="mt-3">
-                            <button id="simulate-va-paid" class="btn btn-success">Simulasikan Pembayaran (PAID)</button>
-                        </div>
+                        ${simulateBtnHtml}
                     </div>
                 `;
 
-                document.getElementById('simulate-va-paid').addEventListener('click', async () => {
+                document.getElementById('simulate-va-paid')?.addEventListener('click', async () => {
                     await fetch('/payments/va/webhook', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },

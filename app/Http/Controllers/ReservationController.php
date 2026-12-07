@@ -325,64 +325,88 @@ class ReservationController extends Controller
 
         Reservation::expireStalePending();
 
-        // Validasi Bentrok Presisi Menit terhadap pesanan yang aktif mengunci slot
-        $conflictingReservation = Reservation::where('field_id', $field->id)
-            ->whereDate('reservation_date', $validated['reservation_date'])
-            ->locksSlot()
-            ->where('start_time', '<', $endTime->format('H:i:s'))
-            ->where('end_time', '>', $startTime->format('H:i:s'))
-            ->orderBy('start_time', 'asc')
-            ->first();
+        $duration = round($totalMinutes / 60, 2);
+        $paymentMethod = $validated['payment_method'] ?? 'transfer';
 
-        if ($conflictingReservation) {
-            $cStart = Carbon::parse($conflictingReservation->start_time)->format('H:i');
-            $cEnd = Carbon::parse($conflictingReservation->end_time)->format('H:i');
+        $result = DB::transaction(function () use (
+            $field,
+            $validated,
+            $startTime,
+            $endTime,
+            $userId,
+            $duration,
+            $customerName,
+            $customerPhone,
+            $paymentMethod
+        ) {
+            // Serialize concurrent bookings for the same field to prevent TOCTOU double-booking
+            $lockedField = Field::whereKey($field->id)->lockForUpdate()->firstOrFail();
+
+            $conflictingReservation = Reservation::findOverlappingForField(
+                $lockedField->id,
+                $validated['reservation_date'],
+                $startTime->format('H:i:s'),
+                $endTime->format('H:i:s'),
+                onlySlotLocking: true
+            );
+
+            if ($conflictingReservation) {
+                return ['conflict' => $conflictingReservation];
+            }
+
+            // Generate unique booking code e.g. RSV-261124-ABCD
+            $bookingCode = 'RSV-' . date('ymd') . '-' . strtoupper(Str::random(4));
+            $totalPrice = $lockedField->calculateDynamicPrice(
+                $validated['reservation_date'],
+                $startTime->format('H:i:s'),
+                $endTime->format('H:i:s')
+            );
+
+            $reservation = Reservation::create([
+                'user_id' => $userId,
+                'field_id' => $lockedField->id,
+                'reservation_date' => $validated['reservation_date'],
+                'start_time' => $startTime->format('H:i:s'),
+                'end_time' => $endTime->format('H:i:s'),
+                'duration_hours' => $duration,
+                'total_price' => $totalPrice,
+                'status' => 'pending',
+                'payment_method' => null,
+                'payment_proof' => null,
+                'wa_confirmed_at' => null,
+                'booking_code' => $bookingCode,
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            Transaction::create([
+                'user_id' => $userId,
+                'reservation_id' => $reservation->id,
+                'transaction_code' => 'TRX-' . date('ymd') . '-' . strtoupper(Str::random(5)),
+                'amount' => $totalPrice,
+                'payment_method' => $paymentMethod,
+                'status' => 'pending',
+                'description' => 'Sewa ' . $lockedField->name . ' (' . $duration . ' Jam)',
+            ]);
+
+            return [
+                'reservation' => $reservation,
+                'booking_code' => $bookingCode,
+                'field_name' => $lockedField->name,
+            ];
+        });
+
+        if (isset($result['conflict'])) {
+            $cStart = Carbon::parse($result['conflict']->start_time)->format('H:i');
+            $cEnd = Carbon::parse($result['conflict']->end_time)->format('H:i');
             return back()->withErrors([
                 'time_conflict' => "Jadwal bentrok dengan pesanan yang sudah ada pada pukul {$cStart} - {$cEnd} WIB.",
             ])->withInput();
         }
 
-        // Generate unique booking code e.g. RSV-261124-ABCD
-        $bookingCode = 'RSV-' . date('ymd') . '-' . strtoupper(Str::random(4));
-
-        $duration = round($totalMinutes / 60, 2);
-        $totalPrice = $field->calculateDynamicPrice(
-            $validated['reservation_date'],
-            $startTime->format('H:i:s'),
-            $endTime->format('H:i:s')
-        );
-
-        $reservation = new Reservation([
-            'user_id' => $userId,
-            'field_id' => $field->id,
-            'reservation_date' => $validated['reservation_date'],
-            'start_time' => $startTime->format('H:i:s'),
-            'end_time' => $endTime->format('H:i:s'),
-            'duration_hours' => $duration,
-            'total_price' => $totalPrice,
-            'status' => 'pending',
-            'payment_method' => null,
-            'payment_proof' => null,
-            'wa_confirmed_at' => null,
-            'booking_code' => $bookingCode,
-            'customer_name' => $customerName,
-            'customer_phone' => $customerPhone,
-            'notes' => $validated['notes'] ?? null,
-        ]);
-        $reservation->save();
-
-        $paymentMethod = $validated['payment_method'] ?? 'transfer';
-
-        // Auto create pending transaction
-        $transaction = Transaction::create([
-            'user_id' => $userId,
-            'reservation_id' => $reservation->id,
-            'transaction_code' => 'TRX-' . date('ymd') . '-' . strtoupper(Str::random(5)),
-            'amount' => $totalPrice,
-            'payment_method' => $paymentMethod,
-            'status' => 'pending',
-            'description' => 'Sewa ' . $field->name . ' (' . $duration . ' Jam)',
-        ]);
+        $reservation = $result['reservation'];
+        $bookingCode = $result['booking_code'];
 
         if (Auth::check()) {
             ActivityLog::log(
@@ -390,7 +414,7 @@ class ReservationController extends Controller
                 'create',
                 'Reservation',
                 $reservation->id,
-                'Created reservation #' . $bookingCode . ' for field: ' . $field->name
+                'Created reservation #' . $bookingCode . ' for field: ' . $result['field_name']
             );
         }
 

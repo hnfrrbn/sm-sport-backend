@@ -83,27 +83,13 @@ Route::match(['get', 'post'], '/cek-pesanan', [ReservationController::class, 'ch
     ->middleware('throttle:30,1')
     ->name('reservations.check');
 
-// Public: Mock Payment Flows (QRIS, VA, E-Wallet)
-Route::get('/payments/qris/{transaction}', [App\Http\Controllers\QrisController::class, 'show'])->name('payments.qris');
-Route::get('/payments/qris/status/{transaction}', [App\Http\Controllers\QrisController::class, 'status']);
-Route::match(['get', 'post'], '/payments/qris/webhook', [App\Http\Controllers\QrisController::class, 'webhook'])->name('payments.qris.webhook');
-
-Route::get('/payments/va/{transaction}', [App\Http\Controllers\VirtualAccountController::class, 'show'])->name('payments.va');
-Route::post('/payments/va/initiate/{transaction}', [App\Http\Controllers\VirtualAccountController::class, 'initiate']);
-Route::match(['get', 'post'], '/payments/va/webhook', [App\Http\Controllers\VirtualAccountController::class, 'webhook'])->name('payments.va.webhook');
-Route::get('/payments/va/status/{transaction}', [App\Http\Controllers\VirtualAccountController::class, 'status']);
-
-Route::get('/payments/ewallet/{transaction}', [App\Http\Controllers\EWalletController::class, 'show'])->name('payments.ewallet');
-Route::post('/payments/ewallet/initiate/{transaction}', [App\Http\Controllers\EWalletController::class, 'initiate']);
-Route::get('/payments/ewallet/deeplink/{transaction}/{provider}', [App\Http\Controllers\EWalletController::class, 'deeplink']);
-Route::match(['get', 'post'], '/payments/ewallet/webhook', [App\Http\Controllers\EWalletController::class, 'webhook'])->name('payments.ewallet.webhook');
-Route::get('/payments/ewallet/status/{transaction}', [App\Http\Controllers\EWalletController::class, 'status']);
-
 // Auth: Login & Register
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('/demo-login/{role}', [AuthController::class, 'demoLogin'])->name('demo.login');
+    if (app()->environment(['local', 'testing'])) {
+        Route::post('/demo-login/{role}', [AuthController::class, 'demoLogin'])->name('demo.login');
+    }
     Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
 });
@@ -127,6 +113,26 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/transactions/{transaction}/invoice', [InvoiceController::class, 'show'])->name('transactions.invoice');
     Route::get('/transactions/{transaction}/pdf', [InvoiceController::class, 'pdf'])->name('transactions.pdf');
     Route::post('/transactions/{transaction}/upload-proof', [TransactionController::class, 'uploadProof'])->name('transactions.upload_proof');
+
+    // Payment Flows (Authenticated owner/admin only)
+    Route::get('/payments/qris/{transaction}', [App\Http\Controllers\QrisController::class, 'show'])->whereNumber('transaction')->name('payments.qris');
+    Route::get('/payments/qris/status/{transaction}', [App\Http\Controllers\QrisController::class, 'status'])->whereNumber('transaction');
+
+    Route::get('/payments/va/{transaction}', [App\Http\Controllers\VirtualAccountController::class, 'show'])->whereNumber('transaction')->name('payments.va');
+    Route::post('/payments/va/initiate/{transaction}', [App\Http\Controllers\VirtualAccountController::class, 'initiate'])->whereNumber('transaction');
+    Route::get('/payments/va/status/{transaction}', [App\Http\Controllers\VirtualAccountController::class, 'status'])->whereNumber('transaction');
+
+    Route::get('/payments/ewallet/{transaction}', [App\Http\Controllers\EWalletController::class, 'show'])->whereNumber('transaction')->name('payments.ewallet');
+    Route::post('/payments/ewallet/initiate/{transaction}', [App\Http\Controllers\EWalletController::class, 'initiate'])->whereNumber('transaction');
+    Route::get('/payments/ewallet/deeplink/{transaction}/{provider}', [App\Http\Controllers\EWalletController::class, 'deeplink'])->whereNumber('transaction');
+    Route::get('/payments/ewallet/status/{transaction}', [App\Http\Controllers\EWalletController::class, 'status'])->whereNumber('transaction');
+
+    // Simulated payment callbacks (strictly local/testing only, POST only)
+    if (app()->environment(['local', 'testing'])) {
+        Route::post('/payments/qris/webhook', [App\Http\Controllers\QrisController::class, 'webhook'])->name('payments.qris.webhook');
+        Route::post('/payments/va/webhook', [App\Http\Controllers\VirtualAccountController::class, 'webhook'])->name('payments.va.webhook');
+        Route::post('/payments/ewallet/webhook', [App\Http\Controllers\EWalletController::class, 'webhook'])->name('payments.ewallet.webhook');
+    }
 });
 
 // Admin Management Panel

@@ -2,16 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesMockPayments;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 
 class VirtualAccountController extends Controller
 {
+    use HandlesMockPayments;
+
     /**
      * Show Virtual Account payment page for a transaction.
      */
     public function show(Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         if ($transaction->status === 'paid' || $transaction->status === 'completed') {
             return redirect()->route('transactions.show', $transaction->id)->with('success', 'Transaksi telah dibayar.');
         }
@@ -24,6 +29,8 @@ class VirtualAccountController extends Controller
      */
     public function initiate(Request $request, Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         $data = $request->validate([
             'bank' => 'required|in:bca,mandiri,bri',
         ]);
@@ -49,30 +56,11 @@ class VirtualAccountController extends Controller
     }
 
     /**
-     * Webhook to mark Virtual Account as PAID (simulate).
+     * Webhook to mark Virtual Account as PAID (simulate in local/testing only).
      */
     public function webhook(Request $request)
     {
-        $data = $request->validate([
-            'transaction_code' => 'required|string',
-            'status' => 'required|string',
-        ]);
-
-        $transaction = Transaction::where('transaction_code', $data['transaction_code'])->first();
-        if (! $transaction) {
-            return response()->json(['error' => 'Transaction not found'], 404);
-        }
-
-        if (strtoupper($data['status']) === 'PAID') {
-            $transaction->status = 'paid';
-            $transaction->payment_date = now();
-            $transaction->save();
-        } else {
-            $transaction->status = strtolower($data['status']);
-            $transaction->save();
-        }
-
-        return response()->json(['ok' => true]);
+        return $this->handleMockWebhook($request);
     }
 
     /**
@@ -80,6 +68,8 @@ class VirtualAccountController extends Controller
      */
     public function status(Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         return response()->json([
             'status' => $transaction->status,
             'payment_method' => $transaction->payment_method,

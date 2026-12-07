@@ -5,7 +5,7 @@
 ![Status](https://img.shields.io/badge/Status-Production%20Ready-success)
 ![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4.0-38B2AC?logo=tailwind-css&logoColor=white)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0%2B-4479A1?logo=mysql&logoColor=white)
 ![Timezone](https://img.shields.io/badge/Timezone-Asia%2FJakarta%20(WIB)-emerald)
 ![License](https://img.shields.io/badge/License-MIT-blue)
@@ -50,10 +50,10 @@
 | Komponen | Teknologi | Keterangan |
 | :--- | :--- | :--- |
 | **Backend Framework** | [Laravel 12](https://laravel.com/) | PHP 8.2+ dengan arsitektur MVC |
-| **Frontend UI** | Blade, [Tailwind CSS](https://tailwindcss.com/), Bootstrap 5 | Desain modern, bersih, dan responsif (Mobile & Desktop) |
+| **Frontend UI** | Blade, [Bootstrap 5.3](https://getbootstrap.com/) (CDN) | Desain modern, bersih, dan responsif tanpa perlu build asset Node.js |
 | **Icons** | [Bootstrap Icons](https://icons.getbootstrap.com/) | Ikonografi antarmuka yang konsisten |
 | **Database** | [MySQL](https://www.mysql.com/) / MariaDB | Penyimpanan relasional dengan integritas data tinggi |
-| **Spreadsheet Export** | [SheetJS (xlsx)](https://sheetjs.com/) | Ekspor rekap keuangan client-side instan |
+| **Spreadsheet Export** | [SheetJS (xlsx)](https://sheetjs.com/) & PhpSpreadsheet | Ekspor rekap keuangan (.xlsx) dari dashboard admin |
 | **Timezone Management** | Carbon (`Asia/Jakarta`) | Sinkronisasi waktu WIB di seluruh layer aplikasi |
 
 ---
@@ -64,7 +64,7 @@ Ikuti langkah-langkah berikut untuk menjalankan proyek ini di komputer lokal And
 
 ### 1. Clone Repositori
 ```bash
-git clone https://github.com/username/sm-sport-backend.git
+git clone https://github.com/hnfrrbn/sm-sport-backend.git
 cd sm-sport-backend
 ```
 
@@ -119,6 +119,13 @@ php artisan serve
 
 Aplikasi kini dapat diakses di browser melalui:  
 👉 **`http://localhost:8000`**
+
+> **Catatan Frontend:** Seluruh tampilan Blade saat ini menggunakan Bootstrap 5 & Bootstrap Icons via CDN, sehingga tidak wajib menjalankan `npm install` atau `npm run build` untuk menjalankan aplikasi.
+
+### 8. Jalankan Pengujian Otomatis (Opsional)
+```bash
+php artisan test
+```
 
 ---
 
@@ -175,6 +182,8 @@ sm-sport-backend/
 - **CSRF Protection:** Seluruh form HTTP POST/PUT/DELETE dilindungi oleh token CSRF bawaan Laravel.
 - **SQL Injection Prevention:** Semua query database menggunakan Eloquent ORM dengan *parameter binding*.
 - **Sensitif Environment:** File `.env` dan varian cadangannya telah diamankan pada `.gitignore` agar tidak pernah terunggah ke repositori publik.
+- **Anti-Double-Booking Concurrency:** Pengecekan bentrok jadwal dan penyimpanan reservasi/transaksi dibungkus `DB::transaction()` dengan *row locking* (`lockForUpdate()`) pada baris lapangan terkait.
+- **Environment Guard:** Endpoint simulasi (`/demo-login/{role}` dan mock webhook pembayaran) hanya aktif di environment `local` dan `testing`, serta dibatasi dengan otorisasi kepemilikan transaksi.
 - **WIB Time Consistency:** Seluruh validasi jam main dan kedaluwarsa slot dihitung berdasarkan waktu server `Asia/Jakarta`.
 
 ---

@@ -2,17 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesMockPayments;
 use App\Models\Transaction;
 use App\Models\PaymentAttempt;
 use Illuminate\Http\Request;
 
 class EWalletController extends Controller
 {
+    use HandlesMockPayments;
+
     /**
      * Show E-Wallet payment page (choose provider)
      */
     public function show(Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         // ensure transaction exists and is pending
         if ($transaction->status === 'paid') {
             return redirect()->route('transactions.show', $transaction->id)->with('success', 'Transaksi telah dibayar.');
@@ -26,6 +31,8 @@ class EWalletController extends Controller
      */
     public function initiate(Request $request, Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         $data = $request->validate([
             'provider' => 'required|in:gopay,shopeepay',
         ]);
@@ -55,6 +62,12 @@ class EWalletController extends Controller
      */
     public function deeplink(Transaction $transaction, $provider)
     {
+        $this->authorizeTransactionAccess($transaction);
+
+        if (! in_array(strtolower((string) $provider), ['gopay', 'shopeepay'], true)) {
+            abort(404);
+        }
+
         $providerName = strtoupper($provider);
         $transaction->payment_method = $providerName;
         $transaction->save();
@@ -65,30 +78,11 @@ class EWalletController extends Controller
     }
 
     /**
-     * Webhook to mark e-wallet as PAID (simulate)
+     * Webhook to mark e-wallet as PAID (simulate in local/testing only)
      */
     public function webhook(Request $request)
     {
-        $data = $request->validate([
-            'transaction_code' => 'required|string',
-            'status' => 'required|string',
-        ]);
-
-        $transaction = Transaction::where('transaction_code', $data['transaction_code'])->first();
-        if (! $transaction) {
-            return response()->json(['error' => 'Transaction not found'], 404);
-        }
-
-        if (strtoupper($data['status']) === 'PAID') {
-            $transaction->status = 'paid';
-            $transaction->payment_date = now();
-            $transaction->save();
-        } else {
-            $transaction->status = strtolower($data['status']);
-            $transaction->save();
-        }
-
-        return response()->json(['ok' => true]);
+        return $this->handleMockWebhook($request);
     }
 
     /**
@@ -96,6 +90,8 @@ class EWalletController extends Controller
      */
     public function status(Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         return response()->json(['status' => $transaction->status, 'payment_method' => $transaction->payment_method]);
     }
 }

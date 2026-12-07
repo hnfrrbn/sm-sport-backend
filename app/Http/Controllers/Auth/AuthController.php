@@ -76,10 +76,16 @@ class AuthController extends Controller
     }
 
     /**
-     * Handle logout
+     * Quick demo login (local/testing only)
      */
     public function demoLogin(Request $request, string $role): RedirectResponse
     {
+        abort_unless(
+            app()->environment(['local', 'testing']),
+            403,
+            'Demo login is disabled outside local/testing environments.'
+        );
+
         $allowedRoles = ['admin', 'customer'];
 
         if (! in_array($role, $allowedRoles, true)) {

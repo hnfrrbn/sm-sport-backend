@@ -169,6 +169,35 @@ class Reservation extends Model
     }
 
     /**
+     * Find an overlapping reservation for a field on a given date with row lock.
+     */
+    public static function findOverlappingForField(
+        int $fieldId,
+        string $date,
+        string $startTime,
+        string $endTime,
+        ?int $ignoreReservationId = null,
+        bool $onlySlotLocking = false
+    ): ?self {
+        $query = self::where('field_id', $fieldId)
+            ->whereDate('reservation_date', $date)
+            ->where('start_time', '<', $endTime)
+            ->where('end_time', '>', $startTime);
+
+        if ($ignoreReservationId !== null) {
+            $query->where('id', '!=', $ignoreReservationId);
+        }
+
+        if ($onlySlotLocking) {
+            $query->locksSlot();
+        } else {
+            $query->where('status', '!=', 'cancelled');
+        }
+
+        return $query->orderBy('start_time', 'asc')->lockForUpdate()->first();
+    }
+
+    /**
      * Scope reservations that actively lock a schedule slot:
      * - confirmed / paid / lunas / dp always lock
      * - pending locks only if wa_confirmed_at is set OR within 10-minute draft hold

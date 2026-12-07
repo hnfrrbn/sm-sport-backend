@@ -14,7 +14,13 @@ return new class extends Migration
     {
         if (Schema::hasTable('users')) {
             if (Schema::hasColumn('users', 'no_hp') && !Schema::hasColumn('users', 'phone')) {
-                DB::statement('ALTER TABLE `users` CHANGE COLUMN `no_hp` `phone` VARCHAR(20) NULL');
+                if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+                    DB::statement('ALTER TABLE `users` CHANGE COLUMN `no_hp` `phone` VARCHAR(20) NULL');
+                } else {
+                    Schema::table('users', function (Blueprint $table) {
+                        $table->renameColumn('no_hp', 'phone');
+                    });
+                }
             }
 
             if (!Schema::hasColumn('users', 'phone')) {
@@ -32,7 +38,13 @@ return new class extends Migration
     {
         if (Schema::hasTable('users')) {
             if (Schema::hasColumn('users', 'phone') && !Schema::hasColumn('users', 'no_hp')) {
-                DB::statement('ALTER TABLE `users` CHANGE COLUMN `phone` `no_hp` VARCHAR(20) NULL');
+                if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+                    DB::statement('ALTER TABLE `users` CHANGE COLUMN `phone` `no_hp` VARCHAR(20) NULL');
+                } else {
+                    Schema::table('users', function (Blueprint $table) {
+                        $table->renameColumn('phone', 'no_hp');
+                    });
+                }
             }
 
             if (!Schema::hasColumn('users', 'no_hp')) {

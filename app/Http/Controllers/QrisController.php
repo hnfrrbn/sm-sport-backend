@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesMockPayments;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 class QrisController extends Controller
 {
+    use HandlesMockPayments;
+
     /**
      * Show QRIS payment page for a transaction (mock)
      */
     public function show(Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         // mark transaction as pending QRIS
         $transaction->payment_method = 'QRIS';
         $transaction->status = 'pending';
@@ -29,6 +33,8 @@ class QrisController extends Controller
      */
     public function status(Transaction $transaction)
     {
+        $this->authorizeTransactionAccess($transaction);
+
         return response()->json([
             'status' => $transaction->status,
             'payment_method' => $transaction->payment_method,
@@ -37,30 +43,11 @@ class QrisController extends Controller
     }
 
     /**
-     * Webhook endpoint (simulate provider callback)
+     * Webhook endpoint (simulate provider callback in local/testing only)
      * Expect JSON: { transaction_code: 'TRX...', status: 'PAID' }
      */
     public function webhook(Request $request)
     {
-        $data = $request->validate([
-            'transaction_code' => 'required|string',
-            'status' => 'required|string',
-        ]);
-
-        $transaction = Transaction::where('transaction_code', $data['transaction_code'])->first();
-        if (!$transaction) {
-            return response()->json(['error' => 'Transaction not found'], 404);
-        }
-
-        if (strtoupper($data['status']) === 'PAID') {
-            $transaction->status = 'paid';
-            $transaction->payment_date = now();
-            $transaction->save();
-        } else {
-            $transaction->status = strtolower($data['status']);
-            $transaction->save();
-        }
-
-        return response()->json(['ok' => true]);
+        return $this->handleMockWebhook($request);
     }
 }
