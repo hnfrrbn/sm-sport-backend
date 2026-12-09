@@ -3,7 +3,7 @@
 @section('title', 'SM Sport Center - Booking Lapangan Futsal & Badminton')
 
 @section('content')
-<div class="container py-4 py-md-5">
+<div class="container py-4 py-md-5 pb-20">
 
     <!-- Tombol Kembali ke Tentang Kami (Di atas Hero Banner) -->
     <div class="mb-4">
@@ -164,11 +164,7 @@
                      style="border-top: 4px solid {{ $accentColor }} !important; border-radius: 16px;">
                     <!-- Foto Header Lapangan -->
                     <div class="position-relative overflow-hidden" style="height: 176px; background-color: #f1f5f9;">
-                        @if(stripos($field->type ?? $field->name, 'futsal') !== false)
-                            <img src="{{ asset('images/futsal-arena.jpg') }}" alt="{{ $field->name }}" class="h-44 w-full object-cover transition duration-300 group-hover:scale-105" style="width: 100%; height: 176px; object-fit: cover; display: block;">
-                        @elseif(stripos($field->type ?? $field->name, 'badminton') !== false)
-                            <img src="{{ asset('images/badminton-arena.jpg') }}" alt="{{ $field->name }}" class="h-44 w-full object-cover transition duration-300 group-hover:scale-105" style="width: 100%; height: 176px; object-fit: cover; display: block;">
-                        @endif
+                        <img src="{{ asset($field->photo_url) }}" alt="{{ $field->name }}" class="h-44 w-full object-cover transition duration-300 group-hover:scale-105" style="width: 100%; height: 176px; object-fit: cover; display: block;">
                         <span class="position-absolute top-0 end-0 m-2.5 text-uppercase fw-bold"
                               style="backdrop-filter: blur(6px); background: {{ $isBadminton ? 'rgba(14, 165, 233, 0.9)' : 'rgba(5, 150, 105, 0.9)' }}; color: #FFFFFF; font-size: 0.68rem; letter-spacing: 0.5px; padding: 4px 10px; border-radius: 9999px;">
                             {{ $categoryName }}

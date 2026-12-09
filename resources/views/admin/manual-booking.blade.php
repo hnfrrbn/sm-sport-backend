@@ -20,6 +20,20 @@
                 </a>
             </div>
 
+            @if($errors->any())
+                <div class="alert alert-danger p-3 mb-4 small border-0 shadow-sm" style="background-color: #FEF2F2; border-left: 4px solid #EF4444 !important; color: #991B1B;" role="alert">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+                        <strong>Gagal Menyimpan Booking Manual:</strong>
+                    </div>
+                    <ul class="mb-0 ps-3">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <div class="row g-4">
                 <!-- Kolom Formulir Pemesanan -->
                 <div class="col-lg-7">
@@ -75,9 +89,12 @@
                                         @enderror
                                     </div>
 
+                                    @php
+                                        $todayWibManual = \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
+                                    @endphp
                                     <div class="col-md-6">
                                         <label for="reservation_date" class="form-label text-dark small fw-semibold">Tanggal Main *</label>
-                                        <input type="date" name="reservation_date" id="reservation_date" class="form-control @error('reservation_date') is-invalid @enderror" value="{{ old('reservation_date', request('reservation_date', request('date', date('Y-m-d')))) }}" min="{{ date('Y-m-d') }}" required>
+                                        <input type="date" name="reservation_date" id="reservation_date" class="form-control @error('reservation_date') is-invalid @enderror" value="{{ old('reservation_date', request('reservation_date', request('date', $todayWibManual))) }}" min="{{ $todayWibManual }}" required>
                                         @error('reservation_date')
                                             <div class="invalid-feedback">{{ $message }}</div>
                                         @enderror
@@ -132,33 +149,33 @@
                                     <div class="col-md-6">
                                         <label for="payment_method" class="form-label text-dark small fw-semibold">Metode Bayar *</label>
                                         <select name="payment_method" id="payment_method" class="form-select" required>
-                                            <option value="cash" selected>Tunai / Cash di Kasir</option>
-                                            <option value="qris">QRIS Kasir</option>
-                                            <option value="transfer">Transfer Bank Langsung</option>
+                                            <option value="cash" @selected(old('payment_method', 'cash') === 'cash')>Tunai / Cash di Kasir</option>
+                                            <option value="qris" @selected(old('payment_method') === 'qris')>QRIS Kasir</option>
+                                            <option value="transfer" @selected(old('payment_method') === 'transfer')>Transfer Bank Langsung</option>
                                         </select>
                                     </div>
 
                                     <div class="col-md-6">
                                         <label for="payment_status" class="form-label text-dark small fw-semibold">Status Pembayaran *</label>
                                         <select name="payment_status" id="payment_status" class="form-select" required>
-                                            <option value="paid" selected>Lunas (Langsung Konfirmasi)</option>
-                                            <option value="pending">Belum Lunas (Bayar Nanti)</option>
+                                            <option value="paid" @selected(old('payment_status', 'paid') === 'paid')>Lunas (Langsung Konfirmasi)</option>
+                                            <option value="pending" @selected(old('payment_status') === 'pending')>Belum Lunas (Bayar Nanti)</option>
                                         </select>
                                     </div>
 
                                     <div class="col-md-6">
                                         <label for="repeat_weeks" class="form-label text-dark small fw-semibold">Tipe Jadwal (Sekali / Member Rutin)</label>
                                         <select name="repeat_weeks" id="repeat_weeks" class="form-select">
-                                            <option value="1" selected>Sekali Main (Walk-in Biasa)</option>
-                                            <option value="2">Member Rutin: 2 Minggu Berturut-turut</option>
-                                            <option value="4">Member Rutin: 4 Minggu (1 Bulan)</option>
-                                            <option value="8">Member Rutin: 8 Minggu (2 Bulan)</option>
+                                            <option value="1" @selected((string) old('repeat_weeks', '1') === '1')>Sekali Main (Walk-in Biasa)</option>
+                                            <option value="2" @selected((string) old('repeat_weeks') === '2')>Member Rutin: 2 Minggu Berturut-turut</option>
+                                            <option value="4" @selected((string) old('repeat_weeks') === '4')>Member Rutin: 4 Minggu (1 Bulan)</option>
+                                            <option value="8" @selected((string) old('repeat_weeks') === '8')>Member Rutin: 8 Minggu (2 Bulan)</option>
                                         </select>
                                     </div>
 
                                     <div class="col-md-6">
                                         <label for="notes" class="form-label text-dark small fw-semibold">Catatan Kasir (Opsional)</label>
-                                        <input type="text" name="notes" id="notes" class="form-control" placeholder="Contoh: Sewa rompi 1 set, DP 50%, dll.">
+                                        <input type="text" name="notes" id="notes" class="form-control" value="{{ old('notes') }}" placeholder="Contoh: Sewa rompi 1 set, DP 50%, dll.">
                                     </div>
                                 </div>
                             </div>
@@ -299,19 +316,30 @@
             }
 
             data.slots.forEach(slot => {
-                const isBooked = slot.status !== 'available';
+                const isPast = slot.status === 'past';
+                const isMaintenance = slot.status === 'maintenance';
+                const isUnavailable = slot.status !== 'available';
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = `btn btn-sm d-flex justify-content-between align-items-center py-2 px-3 rounded-3 text-start ${isBooked ? 'btn-outline-danger disabled' : 'btn-outline-success'}`;
-                btn.style.opacity = isBooked ? '0.6' : '1';
-                btn.disabled = isBooked;
+                const outlineClass = isPast || isMaintenance ? 'btn-outline-secondary disabled' : (isUnavailable ? 'btn-outline-danger disabled' : 'btn-outline-success');
+                const badgeClass = isPast || isMaintenance
+                    ? 'bg-secondary-subtle text-secondary border border-secondary-subtle'
+                    : (isUnavailable ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle');
+                const iconClass = isPast
+                    ? 'bi-dash-circle text-secondary'
+                    : (isUnavailable ? 'bi-lock-fill text-danger' : 'bi-clock text-success');
+                const labelText = isPast ? 'Jam Lewat' : (isMaintenance ? 'Maintenance' : (isUnavailable ? 'Terkunci' : 'Tersedia'));
+
+                btn.className = `btn btn-sm d-flex justify-content-between align-items-center py-2 px-3 rounded-3 text-start ${outlineClass}`;
+                btn.style.opacity = isUnavailable ? '0.65' : '1';
+                btn.disabled = isUnavailable;
 
                 btn.innerHTML = `
-                    <span><i class="bi ${isBooked ? 'bi-lock-fill text-danger' : 'bi-clock text-success'} me-2"></i><strong>${slot.start} - ${slot.end} WIB</strong></span>
-                    <span class="badge ${isBooked ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle'}">${isBooked ? 'Terkunci' : 'Tersedia'}</span>
+                    <span><i class="bi ${iconClass} me-2"></i><strong>${slot.start} - ${slot.end} WIB</strong></span>
+                    <span class="badge ${badgeClass}">${labelText}</span>
                 `;
 
-                if (!isBooked) {
+                if (!isUnavailable) {
                     btn.addEventListener('click', () => {
                         startInput.value = slot.start;
                         endInput.value = slot.end;

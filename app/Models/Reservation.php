@@ -169,6 +169,69 @@ class Reservation extends Model
     }
 
     /**
+     * Normalize customer WhatsApp number into international 62... format for wa.me links.
+     */
+    public function getNormalizedWhatsappAttribute(): ?string
+    {
+        $phone = trim((string) ($this->customer_phone ?? ''));
+        if ($phone === '' || $phone === '-') {
+            $phone = ($this->user && ! $this->user->isAdmin()) ? trim((string) ($this->user->phone ?? '')) : '';
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', $phone);
+        if (! $digits || strlen($digits) < 8) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '620')) {
+            return '62' . substr($digits, 3);
+        }
+        if (str_starts_with($digits, '0')) {
+            return '62' . substr($digits, 1);
+        }
+        if (str_starts_with($digits, '8')) {
+            return '62' . $digits;
+        }
+
+        return $digits;
+    }
+
+    /**
+     * Build a prefilled wa.me link for admin follow-up containing booking details.
+     */
+    public function getAdminWhatsappUrlAttribute(): ?string
+    {
+        $waNumber = $this->normalized_whatsapp;
+        if (! $waNumber) {
+            return null;
+        }
+
+        $cName = trim((string) ($this->customer_name ?? ''));
+        if ($cName === '' || strcasecmp($cName, 'admin') === 0) {
+            $cName = ($this->user && ! $this->user->isAdmin() && strcasecmp((string) $this->user->name, 'admin') !== 0)
+                ? $this->user->name
+                : 'Pelanggan';
+        }
+
+        $indoDaysShort = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        $indoMonthsShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $rDate = Carbon::parse($this->reservation_date);
+        $dateStr = $indoDaysShort[$rDate->dayOfWeek] . ', ' . $rDate->day . ' ' . $indoMonthsShort[$rDate->month] . ' ' . $rDate->year;
+        $timeStr = Carbon::parse($this->start_time)->format('H:i') . ' - ' . Carbon::parse($this->end_time)->format('H:i') . ' WIB';
+        $fieldName = $this->field?->name ?? 'Lapangan';
+        $totalStr = 'Rp ' . number_format((float) $this->total_price, 0, ',', '.');
+
+        $message = "Halo {$cName}, kami dari Admin SM Sport Center menginformasikan rincian pesanan Anda:\n"
+            . "- Kode Booking: {$this->code}\n"
+            . "- Lapangan: {$fieldName}\n"
+            . "- Jadwal Main: {$dateStr}, {$timeStr}\n"
+            . "- Total Tagihan: {$totalStr}\n"
+            . 'Terima kasih.';
+
+        return "https://wa.me/{$waNumber}?text=" . rawurlencode($message);
+    }
+
+    /**
      * Find an overlapping reservation for a field on a given date with row lock.
      */
     public static function findOverlappingForField(

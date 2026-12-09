@@ -19,7 +19,7 @@ class FieldSeeder extends Seeder
                 'capacity' => 10,
                 'price_per_hour' => 150000,
                 'status' => 'available',
-                'description' => 'Lapangan futsal standar dengan fasilitas lengkap',
+                'description' => 'Lapangan futsal lantai Interlock Vinyl standar FIFA dengan fasilitas lengkap',
             ],
             [
                 'name' => 'Futsal 2',
@@ -27,7 +27,7 @@ class FieldSeeder extends Seeder
                 'capacity' => 10,
                 'price_per_hour' => 150000,
                 'status' => 'available',
-                'description' => 'Lapangan futsal standar dengan fasilitas lengkap',
+                'description' => 'Lapangan futsal rumput sintetis premium dengan fasilitas lengkap',
             ],
             [
                 'name' => 'Badminton 1',

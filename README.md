@@ -1,8 +1,7 @@
 # 🏆 SM Sport Center
 
-> **Sistem Reservasi & Manajemen Lapangan Olahraga (Futsal & Badminton)** berbasis web yang modern, cepat, dan mudah digunakan tanpa wajib registrasi akun.
+> **Sistem Reservasi & Manajemen Lapangan Olahraga (Futsal & Badminton)** berbasis web menggunakan Laravel 12 dengan dukungan pemesanan pelanggan tanpa wajib registrasi akun, validasi anti-bentrok (*double booking*), auto-expiry slot 10 menit, manajemen jadwal admin, serta ekspor laporan keuangan PDF & Excel.
 
-![Status](https://img.shields.io/badge/Status-Production%20Ready-success)
 ![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white)
@@ -12,57 +11,43 @@
 
 ---
 
-## 📌 Tentang SM Sport Center
+## 📌 Ringkasan & Fitur Utama
 
-**SM Sport Center** adalah platform manajemen dan booking lapangan olahraga terintegrasi yang dirancang khusus untuk venue olahraga modern. Platform ini menghadirkan pengalaman pemesanan yang instan bagi pelanggan (tanpa ribet membuat akun atau menghafal kata sandi) sekaligus menyediakan panel kontrol manajemen yang lengkap bagi admin venue dalam memantau jadwal operasional dan keuangan secara *real-time*.
+### 👥 Sisi Pelanggan (Reservasi Lapangan Futsal & Badminton)
+- **⚡ Pemesanan Instan Tanpa Wajib Login:** Pelanggan dapat langsung memilih lapangan (Futsal 1 Interlock Vinyl, Futsal 2 Rumput Sintetis, maupun Badminton 1–3), memilih tanggal dan slot jam (`08:00 - 23:00 WIB`), lalu mengisi Nama dan Nomor WhatsApp aktif.
+- **🕒 Validasi Jadwal Real-Time (`Asia/Jakarta`):** Slot jam yang sudah lewat pada hari ini otomatis dinonaktifkan di antarmuka maupun ditolak di sisi server agar pelanggan hanya dapat memesan jam yang masih tersedia.
+- **🔒 Validasi Anti-Bentrok (*Double Booking Prevention*):** Pengecekan tumpang tindih jam dan penyimpanan reservasi dijalankan di dalam transaksi database (`DB::transaction`) dengan *row locking* (`lockForUpdate()`) pada baris lapangan terkait.
+- **⏳ Pelepasan Otomatis Slot Belum Dibayar (10 Menit):** Draft reservasi yang belum dikonfirmasi melalui WhatsApp dalam 10 menit otomatis dibatalkan (`Reservation::expireStalePending()`) dan slot jam langsung dilepas kembali untuk pelanggan lain.
+- **📲 Konfirmasi WhatsApp & Cek Pesanan Mandiri:** Pesanan diteruskan ke WhatsApp Admin dengan format otomatis, dapat dilacak di halaman `/cek-pesanan`, serta dilengkapi cetak tiket/struk resmi (`reservations.ticket`) dan invoice PDF (`transactions.pdf`).
 
----
-
-## ✨ Fitur Utama
-
-### 👥 Sisi Pelanggan (Guest Booking Experience)
-- **⚡ Booking Online Langsung Tanpa Wajib Login:** Pelanggan cukup memilih lapangan, tanggal, jam main, lalu memasukkan Nama dan Nomor WhatsApp aktif.
-- **🏷️ Filter Kategori Lapangan:** Navigasi cepat untuk menampilkan lapangan *Semua*, *Futsal*, atau *Badminton*.
-- **🕒 Jadwal Slot Real-Time (WIB / `Asia/Jakarta`):** Informasi ketersediaan jam bermain (`08:00 - 23:00 WIB`) diperbarui secara presisi dengan zona waktu Indonesia Barat. Slot yang sudah lewat otomatis dinonaktifkan.
-- **📲 Integrasi WhatsApp Otomatis:** Tombol bayar langsung menyusun pesan konfirmasi terformat (Kode Booking, Nama, Lapangan, Jam, Total Biaya) ke nomor WhatsApp resmi Admin Venue.
-- **🔍 Cek Status Pesanan Mandiri:** Pelanggan dapat melacak status pemesanan kapan saja cukup menggunakan Kode Booking atau Nomor WhatsApp.
-- **🎟️ E-Tiket / Struk Resmi:** Cetak bukti booking digital yang dilengkapi rincian pesanan begitu pembayaran diverifikasi oleh admin.
-
-### 🛡️ Sisi Admin (Dashboard & Venue Operations)
-- **📊 Matriks Jadwal Lapangan Interaktif:** Visualisasi baris per lapangan dengan 5 indikator status warna dinamis:
-  - 🟢 **Hijau (Tersedia):** Slot kosong dan siap dibooking via kasir atau online.
-  - 🔵 **Biru (Sedang Dimainkan):** Sesi main sedang berlangsung saat ini (*real-time*) dan status reservasi telah Lunas.
-  - 🔴 **Merah (Terisi / Lunas):** Slot telah terisi oleh reservasi yang telah disetujui/lunas.
-  - 🟠 **Oranye (Menunggu Bayar WA):** Slot telah dipesan dan sedang menunggu konfirmasi pembayaran WhatsApp.
-  - ⚪ **Abu-abu (Jam Lewat):** Waktu bermain atau slot operasional telah lewat dari jam saat ini.
-- **💳 Kasir Booking Cepat (Walk-in Booking):** Admin dapat membuat reservasi manual langsung dari dashboard dengan kalkulasi tarif otomatis.
-- **⚡ Verifikasi Pembayaran 1-Klik:** Konfirmasi pembayaran pelanggan secara cepat dari tabel *Menunggu Pembayaran*.
-- **🔄 Fitur Reschedule (Pindah Jadwal):** Kemudahan memindahkan tanggal, jam, maupun jenis lapangan pelanggan jika ada perubahan mendadak.
-- **📈 Laporan Rekap Keuangan Single Source of Truth:**
-  - Perhitungan otomatis Pendapatan Hari Ini, Pendapatan Bulanan, dan Pendapatan Tahunan.
-  - Rincian metode pembayaran (Tunai/Cash, Transfer Bank, QRIS, Debit/EDC).
-  - Ekspor laporan keuangan ke format **Excel (.xlsx)** yang 100% konsisten dengan data dashboard.
+### 🛡️ Sisi Admin (Manajemen Operasional & Keuangan)
+- **📊 Matriks Jadwal Lapangan Interaktif:** Pemantauan status slot per lapangan (*Tersedia*, *Sedang Dimainkan*, *Terisi / Lunas*, *Menunggu Bayar WA*, dan *Jam Lewat*).
+- **💳 Kasir Booking Manual & Member Rutin:** Input reservasi walk-in maupun jadwal berulang mingguan (1–8 minggu) dari dashboard kasir dengan kalkulasi tarif otomatis.
+- **🔄 Manajemen Reservasi, Verifikasi 1-Klik & Reschedule:** Admin dapat memverifikasi pembayaran, membatalkan, menghapus, maupun memindahkan lapangan/tanggal/jam main (*reschedule*) beserta validasi anti-bentrok dan sinkronisasi status transaksi.
+- **📄 Cetak PDF Laporan Keuangan & Bukti Booking:** Ekspor laporan keuangan transaksi lunas sesuai rentang tanggal (*Preview* inline maupun *Download* PDF A4) serta invoice PDF menggunakan **`barryvdh/laravel-dompdf`**, ditambah ekspor **Excel (`.xlsx`)** 2-sheet via **`phpoffice/phpspreadsheet`**.
 
 ---
 
 ## 🛠️ Teknologi yang Digunakan
 
-| Komponen | Teknologi | Keterangan |
+| Komponen | Teknologi / Paket | Versi / Keterangan |
 | :--- | :--- | :--- |
-| **Backend Framework** | [Laravel 12](https://laravel.com/) | PHP 8.2+ dengan arsitektur MVC |
-| **Frontend UI** | Blade, [Bootstrap 5.3](https://getbootstrap.com/) (CDN) | Desain modern, bersih, dan responsif tanpa perlu build asset Node.js |
-| **Icons** | [Bootstrap Icons](https://icons.getbootstrap.com/) | Ikonografi antarmuka yang konsisten |
-| **Database** | [MySQL](https://www.mysql.com/) / MariaDB | Penyimpanan relasional dengan integritas data tinggi |
-| **Spreadsheet Export** | [SheetJS (xlsx)](https://sheetjs.com/) & PhpSpreadsheet | Ekspor rekap keuangan (.xlsx) dari dashboard admin |
-| **Timezone Management** | Carbon (`Asia/Jakarta`) | Sinkronisasi waktu WIB di seluruh layer aplikasi |
+| **Bahasa & Runtime** | PHP | `^8.2` |
+| **Backend Framework** | `laravel/framework` | `^12.0` (plus `laravel/tinker` `^2.10.1`) |
+| **Database** | MySQL / MariaDB | Database utama (`sm_sport_center`); SQLite `:memory:` untuk PHPUnit |
+| **PDF Generator** | `barryvdh/laravel-dompdf` | `^3.1` (laporan keuangan PDF & invoice transaksi PDF) |
+| **Spreadsheet Export** | `phpoffice/phpspreadsheet` & SheetJS | Ekspor laporan rekap reservasi & omzet `.xlsx` |
+| **Frontend UI** | Blade, Bootstrap 5.3, Bootstrap Icons | Antarmuka responsif berbasis Blade & Bootstrap CDN |
+| **Asset & Dev Tooling** | Vite, Tailwind CSS Vite Plugin, Axios, Concurrently | `vite` `^7.0.7`, `@tailwindcss/vite` `^4.0.0`, `tailwindcss` `^4.0.0`, `laravel-vite-plugin` `^2.0.0`, `axios` `^1.11.0`, `concurrently` `^9.0.1` |
+| **Testing & Quality** | PHPUnit, Faker, Mockery, Laravel Pint | `phpunit/phpunit` `^11.5.50`, `fakerphp/faker` `^1.23`, `mockery/mockery` `^1.6`, `laravel/pint` `^1.24` |
 
 ---
 
 ## 🚀 Panduan Instalasi Lokal
 
-Ikuti langkah-langkah berikut untuk menjalankan proyek ini di komputer lokal Anda:
+Ikuti langkah-langkah berikut secara berurutan untuk menjalankan proyek di komputer lokal Anda:
 
-### 1. Clone Repositori
+### 1. Clone Repositori & Masuk ke Direktori Proyek
 ```bash
 git clone https://github.com/hnfrrbn/sm-sport-backend.git
 cd sm-sport-backend
@@ -73,13 +58,12 @@ cd sm-sport-backend
 composer install
 ```
 
-### 3. Salin File Konfigurasi Environment
-Salin file template `.env.example` menjadi `.env`:
+### 3. Salin `.env.example` ke `.env`
 ```bash
-# Untuk Linux / macOS
+# Linux / macOS
 cp .env.example .env
 
-# Untuk Windows (Command Prompt / PowerShell)
+# Windows (PowerShell / Command Prompt)
 copy .env.example .env
 ```
 
@@ -88,8 +72,8 @@ copy .env.example .env
 php artisan key:generate
 ```
 
-### 5. Konfigurasi Database & Timezone di `.env`
-Buka file `.env` dan pastikan konfigurasi database serta zona waktu sudah sesuai:
+### 5. Konfigurasi Database `sm_sport_center` & Zona Waktu di `.env`
+Pastikan server MySQL sudah berjalan dan buat database kosong bernama `sm_sport_center`, lalu sesuaikan `.env`:
 ```env
 APP_NAME="SM Sport Center"
 APP_ENV=local
@@ -104,90 +88,63 @@ DB_DATABASE=sm_sport_center
 DB_USERNAME=root
 DB_PASSWORD=
 ```
-> **Catatan:** Pastikan server MySQL (misalnya melalui Laragon, XAMPP, atau Docker) sudah berjalan dan buat database bernama `sm_sport_center` jika belum ada.
 
-### 6. Jalankan Migrasi Database & Seeder
-Perintah ini akan membuat seluruh tabel yang dibutuhkan dan mengisi data awal (lapangan default, akun admin, serta contoh data transaksi):
+### 6. Buat Symlink Storage Publik
+```bash
+php artisan storage:link
+```
+
+### 7. Jalankan Migrasi Database & Seeder
+Perintah ini akan membuat seluruh tabel (`users`, `fields`, `reservations`, `transactions`, `activity_logs`, `payment_attempts`, `settings`, dll.) serta mengisi data awal:
 ```bash
 php artisan migrate --seed
 ```
 
-### 7. Jalankan Server Pengembangan
+### 8. Jalankan Server Pengembangan
 ```bash
 php artisan serve
 ```
 
-Aplikasi kini dapat diakses di browser melalui:  
-👉 **`http://localhost:8000`**
+Aplikasi dapat diakses melalui browser pada **`http://localhost:8000`**.
 
-> **Catatan Frontend:** Seluruh tampilan Blade saat ini menggunakan Bootstrap 5 & Bootstrap Icons via CDN, sehingga tidak wajib menjalankan `npm install` atau `npm run build` untuk menjalankan aplikasi.
+---
 
-### 8. Jalankan Pengujian Otomatis (Opsional)
+## 🔑 Akun Seeder (`database/seeders/UserSeeder.php`)
+
+Seeder otomatis membuat akun demo berikut (login melalui `/login`):
+
+| Peran | Nama | Email | Password |
+| :--- | :--- | :--- | :--- |
+| **Admin** | Admin | `admin@gmail.com` | `password` |
+| **Pelanggan** | Budi Santoso | `budi@email.com` | `password` |
+| **Pelanggan** | Siti Nurhaliza | `siti@email.com` | `password` |
+| **Pelanggan** | Ahmad Wijaya | `ahmad@email.com` | `password` |
+| **Pelanggan** | Rini Handayani | `rini@email.com` | `password` |
+| **Pelanggan** | Doni Pratama | `doni@email.com` | `password` |
+
+Selain akun pengguna, seeder juga mengisi 5 lapangan awal (`Futsal 1`, `Futsal 2`, `Badminton 1`, `Badminton 2`, `Badminton 3`) melalui `FieldSeeder`, 1 data reservasi awal (`ReservationSeeder`), dan 2 data transaksi contoh (`TransactionSeeder`).
+
+---
+
+## 🧪 Pengujian Otomatis
+
+Konfigurasi `phpunit.xml` menjalankan seluruh pengujian pada database SQLite in-memory (`:memory:`), sehingga aman dijalankan tanpa memengaruhi data MySQL lokal Anda:
+
 ```bash
 php artisan test
 ```
 
 ---
 
-## 🔑 Kredensial Login Default Admin
-
-Untuk mengakses panel Dashboard Admin:
-- **URL Login:** `http://localhost:8000/login`
-- **Email:** `admin@gmail.com`
-- **Password:** `password`
-
-*(Pelanggan umum tidak memerlukan login untuk melakukan pemesanan lapangan).*
-
----
-
-## 📂 Struktur Direktori Utama
-
-```text
-sm-sport-backend/
-├── app/
-│   ├── Http/Controllers/
-│   │   ├── AdminController.php         # Logika dashboard admin, jadwal lapangan, & rekap keuangan
-│   │   ├── ReservationController.php   # Alur booking publik, cek pesanan, tiket, & schedule API
-│   │   ├── FieldController.php         # Manajemen master data lapangan
-│   │   └── Auth/AuthController.php     # Autentikasi admin
-│   └── Models/
-│       ├── Field.php                   # Model lapangan olahraga
-│       ├── Reservation.php             # Model reservasi booking
-│       ├── Transaction.php             # Model pencatatan transaksi & pembayaran
-│       └── User.php                    # Model akun admin & pengguna
-├── config/
-│   └── app.php                         # Konfigurasi zona waktu ('Asia/Jakarta') & locale ('id')
-├── database/
-│   ├── migrations/                     # Skema tabel database
-│   └── seeders/                        # Data awal admin, lapangan, dan contoh reservasi
-├── resources/
-│   └── views/
-│       ├── layouts/app.blade.php       # Layout master, navbar dinamis, & floating WhatsApp
-│       ├── welcome.blade.php           # Halaman beranda utama publik & filter lapangan
-│       ├── reservations/
-│       │   ├── create.blade.php        # Pemilihan slot jadwal & input data pemesan
-│       │   ├── show.blade.php          # Rincian pesanan & instruksi pembayaran WhatsApp
-│       │   ├── check.blade.php         # Halaman cek status pesanan mandiri
-│       │   └── ticket.blade.php        # Halaman bukti/tiket booking resmi
-│       └── admin/
-│           └── dashboard.blade.php     # Dashboard admin, jadwal interaktif, modal reschedule, & ekspor Excel
-└── routes/
-    └── web.php                         # Definisi rute web publik dan rute proteksi admin
-```
-
----
-
 ## 🔒 Keamanan & Praktik Terbaik
 
-- **CSRF Protection:** Seluruh form HTTP POST/PUT/DELETE dilindungi oleh token CSRF bawaan Laravel.
-- **SQL Injection Prevention:** Semua query database menggunakan Eloquent ORM dengan *parameter binding*.
-- **Sensitif Environment:** File `.env` dan varian cadangannya telah diamankan pada `.gitignore` agar tidak pernah terunggah ke repositori publik.
-- **Anti-Double-Booking Concurrency:** Pengecekan bentrok jadwal dan penyimpanan reservasi/transaksi dibungkus `DB::transaction()` dengan *row locking* (`lockForUpdate()`) pada baris lapangan terkait.
-- **Environment Guard:** Endpoint simulasi (`/demo-login/{role}` dan mock webhook pembayaran) hanya aktif di environment `local` dan `testing`, serta dibatasi dengan otorisasi kepemilikan transaksi.
-- **WIB Time Consistency:** Seluruh validasi jam main dan kedaluwarsa slot dihitung berdasarkan waktu server `Asia/Jakarta`.
+- **Proteksi Environment:** `.env` diabaikan oleh `.gitignore` dan tidak di-commit; `.env.example` hanya memuat placeholder konfigurasi tanpa `APP_KEY` atau password asli.
+- **Anti-Double-Booking & Concurrency:** Pengecekan bentrok slot dan penyimpanan reservasi menggunakan `DB::transaction()` + `lockForUpdate()`.
+- **Proteksi CSRF & Query ORM:** Seluruh form mutasi dilindungi token CSRF dan akses data memakai Eloquent ORM parameter binding.
+- **Konsistensi Waktu WIB (`Asia/Jakarta`):** Validasi slot jam lewat, auto-expiry draft 10 menit, jadwal operasional, serta pelaporan menggunakan zona waktu `Asia/Jakarta`.
 
 ---
 
 ## 📄 Lisensi
 
-Proyek ini dilisensikan di bawah lisensi terbuka [MIT License](LICENSE).
+Proyek ini dilisensikan di bawah lisensi [MIT License](LICENSE).

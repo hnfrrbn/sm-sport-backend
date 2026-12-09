@@ -25,6 +25,8 @@ Route::redirect('/tentang-kami', '/');
 
 // Public: Beranda Pemesanan (Kartu Lapangan & Booking)
 Route::get('/beranda', function () {
+    \App\Models\Reservation::expireStalePending();
+
     $nowWib = \Carbon\Carbon::now('Asia/Jakarta');
     $todayStr = $nowWib->toDateString();
     $currentHour = (int) $nowWib->format('H');
@@ -37,16 +39,20 @@ Route::get('/beranda', function () {
     foreach ($fields as $field) {
         $bookedHours = [];
         foreach ($field->reservations as $res) {
-            $startH = (int) \Carbon\Carbon::parse($res->start_time)->format('H');
-            $endH = (int) \Carbon\Carbon::parse($res->end_time)->format('H');
-            for ($h = $startH; $h < $endH; $h++) {
-                $bookedHours[$h] = true;
+            $rStart = \Carbon\Carbon::parse($todayStr . ' ' . (is_object($res->start_time) ? $res->start_time->format('H:i:s') : $res->start_time), 'Asia/Jakarta');
+            $rEnd = \Carbon\Carbon::parse($todayStr . ' ' . (is_object($res->end_time) ? $res->end_time->format('H:i:s') : $res->end_time), 'Asia/Jakarta');
+            for ($h = 8; $h < 23; $h++) {
+                $slotStart = \Carbon\Carbon::parse(sprintf('%s %02d:00:00', $todayStr, $h), 'Asia/Jakarta');
+                $slotEnd = \Carbon\Carbon::parse(sprintf('%s %02d:00:00', $todayStr, $h + 1), 'Asia/Jakarta');
+                if ($rStart->lt($slotEnd) && $rEnd->gt($slotStart)) {
+                    $bookedHours[$h] = true;
+                }
             }
         }
 
         $availableCount = 0;
-        // Jam operasional: 08:00 - 23:00 (15 jam slot)
-        $startSlot = max(8, $currentHour);
+        // Jam operasional: 08:00 - 23:00 (15 jam slot); jam berjalan H:xx sudah melewati slot H:00
+        $startSlot = max(8, $currentHour + 1);
         for ($h = $startSlot; $h < 23; $h++) {
             if (! isset($bookedHours[$h])) {
                 $availableCount++;
@@ -139,6 +145,7 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/export-excel', [AdminController::class, 'exportExcel'])->name('export_excel');
+    Route::get('/export-pdf', [AdminController::class, 'exportPdf'])->name('export_pdf');
 
     Route::resource('fields', FieldController::class);
     Route::resource('users', UserController::class);

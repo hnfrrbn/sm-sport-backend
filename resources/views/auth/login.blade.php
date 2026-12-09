@@ -49,14 +49,15 @@
                         <label for="email" class="form-label small fw-bold text-dark mb-1">
                             Alamat Email Admin
                         </label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted border-end-0">
+                        <div class="position-relative">
+                            <span class="position-absolute top-50 start-0 translate-middle-y ms-3 text-muted d-inline-flex align-items-center" style="pointer-events: none; z-index: 5;">
                                 <i class="bi bi-envelope"></i>
                             </span>
                             <input type="email" 
                                    name="email" 
                                    id="email" 
-                                   class="form-control border-start-0 ps-0 @error('email') is-invalid @enderror"
+                                   class="form-control @error('email') is-invalid @enderror"
+                                   style="padding-left: 2.75rem;"
                                    value="{{ old('email') }}" 
                                    placeholder="admin@smsport.com" 
                                    required 
@@ -75,19 +76,21 @@
                         <label for="password" class="form-label small fw-bold text-dark mb-1">
                             Password
                         </label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted border-end-0">
+                        <div class="position-relative">
+                            <span class="position-absolute top-50 start-0 translate-middle-y ms-3 text-muted d-inline-flex align-items-center" style="pointer-events: none; z-index: 5;">
                                 <i class="bi bi-lock"></i>
                             </span>
                             <input type="password" 
                                    name="password" 
                                    id="password" 
-                                   class="form-control border-start-0 border-end-0 ps-0 @error('password') is-invalid @enderror"
+                                   class="form-control @error('password') is-invalid @enderror"
+                                   style="padding-left: 2.75rem; padding-right: 2.75rem;"
                                    placeholder="••••••••" 
                                    required>
-                            <button class="btn btn-outline-secondary border-start-0 bg-white text-muted px-2.5" 
+                            <button class="btn btn-link position-absolute top-50 end-0 translate-middle-y text-muted text-decoration-none px-3" 
                                     type="button" 
                                     id="togglePasswordBtn" 
+                                    style="z-index: 5;"
                                     aria-label="Lihat / Sembunyikan Password"
                                     title="Tampilkan / Sembunyikan Password">
                                 <i class="bi bi-eye" id="togglePasswordIcon"></i>

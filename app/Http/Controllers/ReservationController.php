@@ -22,6 +22,8 @@ class ReservationController extends Controller
      */
     public function index(Request $request): View
     {
+        Reservation::expireStalePending();
+
         $search = trim($request->query('q', ''));
         $status = $request->query('status');
 
@@ -62,6 +64,8 @@ class ReservationController extends Controller
      */
     public function create(): View
     {
+        Reservation::expireStalePending();
+
         $fields = Field::orderBy('id', 'asc')->get();
         return view('reservations.create', compact('fields'));
     }
@@ -118,10 +122,10 @@ class ReservationController extends Controller
             $resolveCustomerName = function ($r): string {
                 $name = trim((string) ($r->customer_name ?? ''));
                 if ($name !== '' && strcasecmp($name, 'admin') !== 0) {
-                    return ucwords(strtolower($name));
+                    return $this->maskCustomerName(ucwords(strtolower($name)));
                 }
                 if ($r->user && ! $r->user->isAdmin() && strcasecmp($r->user->name, 'admin') !== 0) {
-                    return ucwords(strtolower(trim($r->user->name)));
+                    return $this->maskCustomerName(ucwords(strtolower(trim($r->user->name))));
                 }
                 return 'Pelanggan';
             };
@@ -295,21 +299,22 @@ class ReservationController extends Controller
             $customerPhone = $customerPhone ?: (Auth::user()->phone ?? '-');
         }
 
-        $startTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['start_time'], 'Asia/Jakarta');
-        $endTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['end_time'], 'Asia/Jakarta');
+        $reservationDateStr = Carbon::parse($validated['reservation_date'], 'Asia/Jakarta')->toDateString();
+        $startTime = Carbon::parse($reservationDateStr . ' ' . $validated['start_time'], 'Asia/Jakarta');
+        $endTime = Carbon::parse($reservationDateStr . ' ' . $validated['end_time'], 'Asia/Jakarta');
 
         if ($endTime->lessThanOrEqualTo($startTime)) {
             return back()->withErrors(['time_range' => 'Jam selesai harus lebih besar dari jam mulai.'])->withInput();
         }
 
-        $minOpen = Carbon::parse($validated['reservation_date'] . ' 08:00', 'Asia/Jakarta');
-        $maxClose = Carbon::parse($validated['reservation_date'] . ' 23:00', 'Asia/Jakarta');
+        $minOpen = Carbon::parse($reservationDateStr . ' 08:00', 'Asia/Jakarta');
+        $maxClose = Carbon::parse($reservationDateStr . ' 23:00', 'Asia/Jakarta');
         if ($startTime->lt($minOpen) || $endTime->gt($maxClose)) {
             return back()->withErrors(['time_range' => 'Jam bermain harus berada dalam jam operasional 08:00 - 23:00 WIB.'])->withInput();
         }
 
         $nowWib = Carbon::now('Asia/Jakarta');
-        if ($validated['reservation_date'] === $nowWib->toDateString() && $startTime->lt($nowWib->copy()->startOfMinute())) {
+        if ($reservationDateStr < $nowWib->toDateString() || ($reservationDateStr === $nowWib->toDateString() && $startTime->lte($nowWib))) {
             return back()->withErrors(['start_time' => 'Jam mulai (' . $startTime->format('H:i') . ' WIB) sudah terlewat dari waktu sekarang (' . $nowWib->format('H:i') . ' WIB).'])->withInput();
         }
 
@@ -322,6 +327,9 @@ class ReservationController extends Controller
         if (! $field) {
             return back()->withErrors(['field_id' => 'Lapangan yang dipilih tidak ditemukan.'])->withInput();
         }
+        if ($field->status !== 'available') {
+            return back()->withErrors(['field_id' => 'Lapangan yang dipilih sedang tidak tersedia atau dalam perawatan.'])->withInput();
+        }
 
         Reservation::expireStalePending();
 
@@ -330,21 +338,22 @@ class ReservationController extends Controller
 
         $result = DB::transaction(function () use (
             $field,
-            $validated,
+            $reservationDateStr,
             $startTime,
             $endTime,
             $userId,
             $duration,
             $customerName,
             $customerPhone,
-            $paymentMethod
+            $paymentMethod,
+            $validated
         ) {
             // Serialize concurrent bookings for the same field to prevent TOCTOU double-booking
             $lockedField = Field::whereKey($field->id)->lockForUpdate()->firstOrFail();
 
             $conflictingReservation = Reservation::findOverlappingForField(
                 $lockedField->id,
-                $validated['reservation_date'],
+                $reservationDateStr,
                 $startTime->format('H:i:s'),
                 $endTime->format('H:i:s'),
                 onlySlotLocking: true
@@ -355,9 +364,9 @@ class ReservationController extends Controller
             }
 
             // Generate unique booking code e.g. RSV-261124-ABCD
-            $bookingCode = 'RSV-' . date('ymd') . '-' . strtoupper(Str::random(4));
+            $bookingCode = 'RSV-' . Carbon::now('Asia/Jakarta')->format('ymd') . '-' . strtoupper(Str::random(4));
             $totalPrice = $lockedField->calculateDynamicPrice(
-                $validated['reservation_date'],
+                $reservationDateStr,
                 $startTime->format('H:i:s'),
                 $endTime->format('H:i:s')
             );
@@ -365,7 +374,7 @@ class ReservationController extends Controller
             $reservation = Reservation::create([
                 'user_id' => $userId,
                 'field_id' => $lockedField->id,
-                'reservation_date' => $validated['reservation_date'],
+                'reservation_date' => $reservationDateStr,
                 'start_time' => $startTime->format('H:i:s'),
                 'end_time' => $endTime->format('H:i:s'),
                 'duration_hours' => $duration,
@@ -429,6 +438,8 @@ class ReservationController extends Controller
      */
     public function myReservations(): View
     {
+        Reservation::expireStalePending();
+
         $user = Auth::user();
 
         if (! $user instanceof \App\Models\User) {
@@ -525,7 +536,10 @@ class ReservationController extends Controller
         }
 
         $updateData = ['status' => $newStatus];
-        if ($newStatus === 'cancelled') {
+        if ($newStatus === 'confirmed') {
+            $updateData['cancelled_at'] = null;
+            $updateData['cancellation_reason'] = null;
+        } elseif ($newStatus === 'cancelled') {
             $updateData['cancelled_at'] = now();
             $updateData['cancellation_reason'] = $request->input('cancellation_reason') ?: 'Dibatalkan oleh Admin.';
         }
@@ -650,10 +664,13 @@ class ReservationController extends Controller
      */
     public function confirmWa(Request $request, Reservation $reservation): JsonResponse
     {
+        Reservation::expireStalePending();
+        $reservation->refresh();
+
         if ($reservation->status === 'cancelled') {
             return response()->json([
                 'ok' => false,
-                'message' => 'Pesanan ini sudah dibatalkan.',
+                'message' => 'Pesanan ini sudah dibatalkan atau melewati batas waktu 10 menit.',
             ], 422);
         }
 
@@ -802,5 +819,31 @@ class ReservationController extends Controller
         }
 
         return view('reservations.check', compact('reservations', 'query', 'searched'));
+    }
+
+    /**
+     * Mask customer name on public schedule slots to protect customer privacy (e.g. "Arip" -> "Ar**").
+     */
+    private function maskCustomerName(string $name): string
+    {
+        $trimmed = trim($name);
+        if ($trimmed === '' || strcasecmp($trimmed, 'Pelanggan') === 0) {
+            return 'Pelanggan';
+        }
+
+        $parts = preg_split('/\s+/u', $trimmed) ?: [$trimmed];
+        $maskedParts = array_map(function (string $part): string {
+            $len = mb_strlen($part, 'UTF-8');
+            if ($len <= 1) {
+                return '*';
+            }
+            if ($len === 2) {
+                return mb_substr($part, 0, 1, 'UTF-8') . '*';
+            }
+
+            return mb_substr($part, 0, 2, 'UTF-8') . str_repeat('*', $len - 2);
+        }, $parts);
+
+        return implode(' ', $maskedParts);
     }
 }

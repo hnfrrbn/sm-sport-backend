@@ -38,7 +38,7 @@
                                            name="q" 
                                            id="searchQuery" 
                                            class="form-control border-start-0 ps-0" 
-                                           placeholder="Masukkan Kode Booking, Nama Pemesan, atau No. WhatsApp" 
+                                           placeholder="Cari Kode Booking, Nama, atau No. WhatsApp..." 
                                            value="{{ $query ?? '' }}" 
                                            required>
                                 </div>

@@ -14,7 +14,7 @@
 
             @php
                 $transaction = $reservation->transaction;
-                $isPaid = in_array(strtolower((string) $reservation->status), ['paid', 'lunas', 'confirmed']);
+                $isPaid = in_array(strtolower((string) $reservation->status), ['paid', 'lunas', 'confirmed', 'completed']);
                 $isWaConfirmed = !empty($reservation->wa_confirmed_at);
                 $customerName = $reservation->customer_name ?: ($reservation->user->name ?? 'Pelanggan');
                 $customerPhone = $reservation->customer_phone ?: ($reservation->user->phone ?? '-');
@@ -151,9 +151,14 @@
                 </div>
             </div>
 
-            @if(!$isPaid && $reservation->status !== 'cancelled')
+            @if(!$isPaid && $reservation->status === 'pending')
                 <!-- KOTAK BATAS WAKTU (HANYA SAAT BELUM KONFIRMASI WA) -->
                 @if($deadlineIso && !$isWaConfirmed)
+                    @php
+                        $nowWibIso = now('Asia/Jakarta')->toIso8601String();
+                        $remainingSeconds = max(0, now('Asia/Jakarta')->diffInSeconds($reservation->payment_deadline, false));
+                        $initialCountdown = sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60);
+                    @endphp
                     <div id="deadlineAlertBox" class="alert alert-warning border border-warning-subtle shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                         <div class="d-flex align-items-center gap-2 small">
                             <i class="bi bi-hourglass-split text-warning-emphasis fs-5"></i>
@@ -163,7 +168,7 @@
                                 <strong>{{ $reservation->payment_deadline->format('H:i') }} WIB</strong> agar jadwal tidak terlepas.
                             </span>
                         </div>
-                        <span class="badge bg-warning text-dark font-monospace fs-6 px-2.5 py-1" id="paymentCountdown" data-deadline="{{ $deadlineIso }}">--:--</span>
+                        <span class="badge {{ $remainingSeconds > 0 ? 'bg-warning text-dark' : 'bg-danger text-white' }} font-monospace fs-6 px-2.5 py-1" id="paymentCountdown" data-deadline="{{ $deadlineIso }}" data-server-now="{{ $nowWibIso }}">{{ $initialCountdown }}</span>
                     </div>
                 @endif
 
@@ -272,7 +277,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const btnConfirmWa = document.getElementById('btnConfirmWa');
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : "{{ csrf_token() }}";
-    const isActivePending = {{ (!$isPaid && $reservation->status !== 'cancelled') ? 'true' : 'false' }};
+    const isActivePending = {{ (!$isPaid && $reservation->status === 'pending') ? 'true' : 'false' }};
     let hasConfirmedWa = {{ $isWaConfirmed ? 'true' : 'false' }};
     let countdownInterval = null;
 
@@ -331,13 +336,19 @@ document.addEventListener('DOMContentLoaded', function () {
     const countdownEl = document.getElementById('paymentCountdown');
     if (!countdownEl) return;
     const deadlineMs = new Date(countdownEl.dataset.deadline).getTime();
+    const serverNowMs = countdownEl.dataset.serverNow ? new Date(countdownEl.dataset.serverNow).getTime() : Date.now();
+    const serverOffsetMs = Number.isFinite(serverNowMs) ? (serverNowMs - Date.now()) : 0;
 
     function updateCountdown() {
-        const diff = deadlineMs - Date.now();
+        const diff = deadlineMs - (Date.now() + serverOffsetMs);
         if (diff <= 0) {
             countdownEl.textContent = '00:00';
             countdownEl.classList.remove('bg-warning', 'text-dark');
             countdownEl.classList.add('bg-danger', 'text-white');
+            const deadlineText = document.getElementById('deadlineText');
+            if (deadlineText) {
+                deadlineText.innerHTML = '<strong>Batas Waktu 10 Menit Habis:</strong> Silakan cek status pesanan atau lakukan pemesanan ulang bila slot sudah terlepas.';
+            }
             if (countdownInterval) {
                 clearInterval(countdownInterval);
                 countdownInterval = null;

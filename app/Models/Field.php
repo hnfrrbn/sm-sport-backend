@@ -54,6 +54,26 @@ class Field extends Model
     }
 
     /**
+     * Get a distinct photo path from public/images/ for field cards.
+     */
+    public function getPhotoUrlAttribute(): string
+    {
+        $type = strtolower($this->type ?? '');
+        $name = strtolower($this->name ?? '');
+        $description = strtolower($this->description ?? '');
+
+        if (str_contains($type, 'badminton') || str_contains($name, 'badminton')) {
+            return 'images/badminton-arena.jpg';
+        }
+
+        if (str_contains($name, '2') || str_contains($description, 'sintetis')) {
+            return 'images/futsal-sintetis.jpg';
+        }
+
+        return 'images/futsal-arena.jpg';
+    }
+
+    /**
      * Get elegant gradient background style according to field type:
      * Hijau emerald untuk Futsal, biru cyan untuk Badminton.
      */

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreFieldRequest;
 use App\Models\ActivityLog;
 use App\Models\Field;
+use App\Models\Reservation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -15,6 +16,8 @@ class FieldController extends Controller
      */
     public function index(): View
     {
+        Reservation::expireStalePending();
+
         $fields = Field::paginate(10);
         return view('fields.index', compact('fields'));
     }
@@ -50,6 +53,8 @@ class FieldController extends Controller
      */
     public function show(Field $field): View
     {
+        Reservation::expireStalePending();
+
         return view('fields.show', compact('field'));
     }
 
@@ -74,10 +79,14 @@ class FieldController extends Controller
             'update',
             'Field',
             $field->id,
-            'Updated field: ' . $field->name,
+            'Updated field: ' . $field->name . ' — Rp ' . number_format((float) $field->price_per_hour, 0, ',', '.') . '/jam (' . $field->status . ')',
             $oldValues,
             $field->toArray()
         );
+
+        if ($request->input('redirect_to') === 'dashboard') {
+            return redirect()->route('admin.dashboard')->with('success', 'Lapangan ' . $field->name . ' berhasil diperbarui.');
+        }
 
         return redirect()->route('admin.fields.index')->with('success', 'Lapangan berhasil diubah');
     }

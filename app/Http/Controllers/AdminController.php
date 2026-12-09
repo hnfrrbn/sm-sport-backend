@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Field;
 use App\Models\Reservation;
+use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -299,6 +301,9 @@ class AdminController extends Controller
                         'res_status' => 'confirmed',
                         'res_id' => $confirmedRes->id,
                         'booking_code' => $confirmedRes->code,
+                        'booking_date' => Carbon::parse($confirmedRes->reservation_date)->format('Y-m-d'),
+                        'booking_start' => $confirmedRes->start_str,
+                        'duration_hours' => $confirmedRes->duration_hours ?: $confirmedRes->calculateDuration(),
                         'customer_name' => $cName,
                         'customer_phone' => $cPhone,
                         'total_price' => $confirmedRes->total_price,
@@ -315,6 +320,9 @@ class AdminController extends Controller
                         'res_status' => 'confirmed',
                         'res_id' => $confirmedRes->id,
                         'booking_code' => $confirmedRes->code,
+                        'booking_date' => Carbon::parse($confirmedRes->reservation_date)->format('Y-m-d'),
+                        'booking_start' => $confirmedRes->start_str,
+                        'duration_hours' => $confirmedRes->duration_hours ?: $confirmedRes->calculateDuration(),
                         'customer_name' => $cName,
                         'customer_phone' => $cPhone,
                         'total_price' => $confirmedRes->total_price,
@@ -331,6 +339,9 @@ class AdminController extends Controller
                         'res_status' => 'pending',
                         'res_id' => $pendingRes->id,
                         'booking_code' => $pendingRes->code,
+                        'booking_date' => Carbon::parse($pendingRes->reservation_date)->format('Y-m-d'),
+                        'booking_start' => $pendingRes->start_str,
+                        'duration_hours' => $pendingRes->duration_hours ?: $pendingRes->calculateDuration(),
                         'customer_name' => $cName,
                         'customer_phone' => $cPhone,
                         'total_price' => $pendingRes->total_price,
@@ -360,6 +371,9 @@ class AdminController extends Controller
                         'res_status' => $isConf ? 'confirmed' : 'pending',
                         'res_id' => $r->id,
                         'booking_code' => $r->code,
+                        'booking_date' => Carbon::parse($r->reservation_date)->format('Y-m-d'),
+                        'booking_start' => $r->start_str,
+                        'duration_hours' => $r->duration_hours ?: $r->calculateDuration(),
                         'total_price' => $r->total_price,
                         'notes' => $r->notes,
                     ];
@@ -428,6 +442,12 @@ class AdminController extends Controller
             ];
         })->values();
 
+        $activityLogs = ActivityLog::with('user:id,name')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->take(20)
+            ->get();
+
         return view('admin.dashboard', [
             'totalUsers' => $totalUsers,
             'totalFields' => $totalFields,
@@ -447,6 +467,8 @@ class AdminController extends Controller
             'pendingVerifications' => $pendingReservations,
             'recentReservations' => $recentReservations,
             'availableFields' => $availableFields,
+            'fieldsForSchedule' => $fieldsForSchedule,
+            'activityLogs' => $activityLogs,
             'reservationData' => $reservationData,
             'revenueData' => $revenueData,
             'fieldPopularity' => $fieldPopularity,
@@ -497,6 +519,8 @@ class AdminController extends Controller
                 }
 
                 $reservation->status = 'confirmed';
+                $reservation->cancelled_at = null;
+                $reservation->cancellation_reason = null;
                 $reservation->save();
             }
 
@@ -572,6 +596,8 @@ class AdminController extends Controller
             'customer_phone' => $rawPhone,
         ]);
 
+        $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
+
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'min:3', 'max:255'],
             'customer_phone' => [
@@ -592,9 +618,9 @@ class AdminController extends Controller
                 },
             ],
             'field_id' => ['required', 'exists:fields,id'],
-            'reservation_date' => ['required', 'date', 'after_or_equal:today'],
-            'start_time' => ['required'],
-            'end_time' => ['required'],
+            'reservation_date' => ['required', 'date', 'after_or_equal:' . $todayWib],
+            'start_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'end_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'payment_status' => ['required', 'in:paid,pending'],
             'payment_method' => ['required', 'string'],
             'repeat_weeks' => ['nullable', 'integer', 'min:1', 'max:8'],
@@ -604,23 +630,27 @@ class AdminController extends Controller
             'customer_name.min' => 'Nama pemesan minimal 3 karakter.',
             'customer_phone.required' => 'Nomor WhatsApp wajib diisi.',
             'customer_phone.regex' => 'Nomor WhatsApp harus berformat nomor Indonesia yang valid (diawali 08, 10–14 digit angka).',
+            'reservation_date.after_or_equal' => 'Tanggal bermain minimal hari ini (WIB).',
+            'start_time.regex' => 'Format jam mulai tidak valid (gunakan HH:MM).',
+            'end_time.regex' => 'Format jam selesai tidak valid (gunakan HH:MM).',
         ]);
 
-        $startTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['start_time'], 'Asia/Jakarta');
-        $endTime = Carbon::parse($validated['reservation_date'] . ' ' . $validated['end_time'], 'Asia/Jakarta');
+        $reservationDateStr = Carbon::parse($validated['reservation_date'], 'Asia/Jakarta')->toDateString();
+        $startTime = Carbon::parse($reservationDateStr . ' ' . $validated['start_time'], 'Asia/Jakarta');
+        $endTime = Carbon::parse($reservationDateStr . ' ' . $validated['end_time'], 'Asia/Jakarta');
 
         if ($endTime->lessThanOrEqualTo($startTime)) {
             return back()->withErrors(['time_range' => 'Jam selesai harus lebih besar dari jam mulai.'])->withInput();
         }
 
-        $minOpen = Carbon::parse($validated['reservation_date'] . ' 08:00', 'Asia/Jakarta');
-        $maxClose = Carbon::parse($validated['reservation_date'] . ' 23:00', 'Asia/Jakarta');
+        $minOpen = Carbon::parse($reservationDateStr . ' 08:00', 'Asia/Jakarta');
+        $maxClose = Carbon::parse($reservationDateStr . ' 23:00', 'Asia/Jakarta');
         if ($startTime->lt($minOpen) || $endTime->gt($maxClose)) {
             return back()->withErrors(['time_range' => 'Jam bermain harus berada dalam jam operasional 08:00 - 23:00 WIB.'])->withInput();
         }
 
         $nowWib = Carbon::now('Asia/Jakarta');
-        if ($validated['reservation_date'] === $nowWib->toDateString() && $startTime->lt($nowWib->copy()->startOfMinute())) {
+        if ($reservationDateStr < $nowWib->toDateString() || ($reservationDateStr === $nowWib->toDateString() && $startTime->lt($nowWib->copy()->startOfMinute()))) {
             return back()->withErrors(['start_time' => 'Jam mulai (' . $startTime->format('H:i') . ' WIB) sudah terlewat dari waktu sekarang (' . $nowWib->format('H:i') . ' WIB).'])->withInput();
         }
 
@@ -630,8 +660,11 @@ class AdminController extends Controller
         }
 
         $field = Field::findOrFail($validated['field_id']);
+        if ($field->status !== 'available') {
+            return back()->withErrors(['field_id' => 'Lapangan yang dipilih sedang tidak tersedia atau dalam perawatan.'])->withInput();
+        }
         $repeatWeeks = max(1, min(8, (int) ($validated['repeat_weeks'] ?? 1)));
-        $baseDate = Carbon::parse($validated['reservation_date'], 'Asia/Jakarta');
+        $baseDate = Carbon::parse($reservationDateStr, 'Asia/Jakarta');
         $durationHours = round($totalMinutes / 60, 2);
 
         $result = DB::transaction(function () use ($field, $validated, $repeatWeeks, $baseDate, $startTime, $endTime, $durationHours, $admin) {
@@ -676,7 +709,7 @@ class AdminController extends Controller
                 $targetDateStr = $baseDate->copy()->addWeeks($w)->toDateString();
                 $totalPrice = $lockedField->calculateDynamicPrice($targetDateStr, $startTime->format('H:i:s'), $endTime->format('H:i:s'));
                 $prefix = $repeatWeeks > 1 ? 'MBR-' : 'WLK-';
-                $bookingCode = $prefix . date('ymd') . '-' . strtoupper(Str::random(4));
+                $bookingCode = $prefix . Carbon::now('Asia/Jakarta')->format('ymd') . '-' . strtoupper(Str::random(4));
 
                 $reservation = Reservation::create([
                     'user_id' => $customerUser->id,
@@ -758,7 +791,7 @@ class AdminController extends Controller
             'customer_phone' => ['required', 'string', 'max:30'],
             'field_id' => ['required', 'exists:fields,id'],
             'reservation_date' => ['required', 'date'],
-            'start_time' => ['required', 'string'],
+            'start_time' => ['required', 'string', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'duration_hours' => ['required', 'numeric', 'min:0.5', 'max:12'],
             'status' => ['required', 'in:pending,confirmed,cancelled'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -768,18 +801,23 @@ class AdminController extends Controller
             'field_id.required' => 'Pilihan lapangan wajib ditentukan.',
             'reservation_date.required' => 'Tanggal bermain wajib diisi.',
             'start_time.required' => 'Jam mulai main wajib dipilih.',
+            'start_time.regex' => 'Format jam mulai main tidak valid (gunakan HH:MM).',
             'duration_hours.required' => 'Durasi bermain wajib ditentukan.',
             'status.required' => 'Status pembayaran wajib dipilih.',
         ]);
 
-        // Parse waktu & hitung jam selesai (presisi menit)
-        $startCarbon = Carbon::parse($validated['start_time']);
+        // Parse waktu & hitung jam selesai (presisi menit, Asia/Jakarta)
+        $reservationDateStr = Carbon::parse($validated['reservation_date'], 'Asia/Jakarta')->toDateString();
+        $startCarbon = Carbon::parse($reservationDateStr . ' ' . $validated['start_time'], 'Asia/Jakarta');
         $startTimeStr = $startCarbon->format('H:i:s');
         $durationHours = (float) $validated['duration_hours'];
         $endCarbon = $startCarbon->copy()->addMinutes((int) round($durationHours * 60));
+        if ($endCarbon->toDateString() !== $startCarbon->toDateString()) {
+            return back()->withInput()->with('error', 'Jam selesai bermain tidak boleh melewati pukul 23:59 WIB pada hari yang sama.');
+        }
         $endTimeStr = $endCarbon->format('H:i:s');
 
-        $result = DB::transaction(function () use ($reservation, $validated, $startTimeStr, $endTimeStr, $durationHours, $user, $startCarbon, $endCarbon) {
+        $result = DB::transaction(function () use ($reservation, $validated, $reservationDateStr, $startTimeStr, $endTimeStr, $durationHours, $user, $startCarbon, $endCarbon) {
             // Lock involved fields in ascending ID order to avoid deadlocks when moving between fields
             $fieldIds = collect([$reservation->field_id, (int) $validated['field_id']])->unique()->sort()->values();
             Field::whereIn('id', $fieldIds)->orderBy('id')->lockForUpdate()->get();
@@ -791,7 +829,7 @@ class AdminController extends Controller
             if ($validated['status'] !== 'cancelled') {
                 $clash = Reservation::findOverlappingForField(
                     $lockedField->id,
-                    $validated['reservation_date'],
+                    $reservationDateStr,
                     $startTimeStr,
                     $endTimeStr,
                     ignoreReservationId: $lockedReservation->id
@@ -806,7 +844,7 @@ class AdminController extends Controller
             }
 
             // Hitung ulang total tagihan otomatis berdasarkan tarif per jam dinamis (peak/weekend) dan durasi terbaru
-            $newTotalPrice = $lockedField->calculateDynamicPrice($validated['reservation_date'], $startTimeStr, $endTimeStr);
+            $newTotalPrice = $lockedField->calculateDynamicPrice($reservationDateStr, $startTimeStr, $endTimeStr);
 
             $oldDate = Carbon::parse($lockedReservation->reservation_date)->format('Y-m-d');
             $oldField = $lockedReservation->field?->name ?? 'Lapangan';
@@ -818,7 +856,8 @@ class AdminController extends Controller
             $lockedReservation->customer_name = $validated['customer_name'];
             $lockedReservation->customer_phone = $validated['customer_phone'];
             $lockedReservation->field_id = $lockedField->id;
-            $lockedReservation->reservation_date = $validated['reservation_date'];
+            $lockedReservation->setRelation('field', $lockedField);
+            $lockedReservation->reservation_date = $reservationDateStr;
             $lockedReservation->start_time = $startTimeStr;
             $lockedReservation->end_time = $endTimeStr;
             $lockedReservation->duration_hours = $durationHours;
@@ -827,9 +866,8 @@ class AdminController extends Controller
             $lockedReservation->notes = $validated['notes'] ?? null;
 
             if ($validated['status'] === 'confirmed') {
-                $lockedReservation->amount_paid = $newTotalPrice;
-                $lockedReservation->remaining_amount = 0;
-                $lockedReservation->paid_at = $lockedReservation->paid_at ?: Carbon::now('Asia/Jakarta');
+                $lockedReservation->cancelled_at = null;
+                $lockedReservation->cancellation_reason = null;
             } elseif ($validated['status'] === 'cancelled') {
                 $lockedReservation->cancelled_at = Carbon::now('Asia/Jakarta');
                 $lockedReservation->cancellation_reason = 'Dibatalkan oleh Admin via Edit/Reschedule';
@@ -842,10 +880,8 @@ class AdminController extends Controller
                 $trx = $lockedReservation->transaction;
                 $trx->amount = $newTotalPrice;
                 if ($validated['status'] === 'confirmed') {
-                    $trx->amount_paid = $newTotalPrice;
-                    $trx->remaining_amount = 0;
                     $trx->status = 'completed';
-                    $trx->paid_at = $trx->paid_at ?: Carbon::now('Asia/Jakarta');
+                    $trx->payment_date = $trx->payment_date ?: Carbon::now('Asia/Jakarta');
                 } elseif ($validated['status'] === 'cancelled') {
                     $trx->status = 'cancelled';
                 } elseif ($validated['status'] === 'pending') {
@@ -859,7 +895,7 @@ class AdminController extends Controller
                 'update',
                 'Reservation',
                 $lockedReservation->id,
-                "Rescheduled pesanan {$lockedReservation->code} dari {$oldField} ({$oldDate} {$oldTime}) ke {$lockedField->name} ({$validated['reservation_date']} {$startCarbon->format('H:i')}-{$endCarbon->format('H:i')})"
+                "Rescheduled pesanan {$lockedReservation->code} dari {$oldField} ({$oldDate} {$oldTime}) ke {$lockedField->name} ({$reservationDateStr} {$startCarbon->format('H:i')}-{$endCarbon->format('H:i')})"
             );
 
             return [
@@ -875,14 +911,17 @@ class AdminController extends Controller
             $clashStart = Carbon::parse($clash->start_time)->format('H:i');
             $clashEnd = Carbon::parse($clash->end_time)->format('H:i');
             $clashName = $clash->customer_name ?: ($clash->user?->name ?? 'Pelanggan');
-            return back()->withInput()->with('error', "Jadwal bentrok! Lapangan {$field->name} pada tanggal {$validated['reservation_date']} jam {$clashStart} - {$clashEnd} WIB sudah dipesan dan berstatus Lunas oleh {$clashName} ({$clash->code}). Silakan pilih lapangan, tanggal, atau jam main lain.");
+            $clashStatus = in_array(strtolower((string) $clash->status), ['confirmed', 'paid', 'lunas', 'dp'], true)
+                ? 'Lunas'
+                : 'Menunggu Pembayaran';
+            return back()->withInput()->with('error', "Jadwal bentrok! Lapangan {$field->name} pada tanggal {$reservationDateStr} jam {$clashStart} - {$clashEnd} WIB sudah dipesan ({$clashStatus}) oleh {$clashName} ({$clash->code}). Silakan pilih lapangan, tanggal, atau jam main lain.");
         }
 
         $reservation = $result['reservation'];
         $field = $result['field'];
         $newTotalPrice = $result['new_total_price'];
 
-        return back()->with('success', "Berhasil mengubah jadwal / data pesanan {$reservation->code}! Jadwal kini dipindahkan ke {$field->name} ({$validated['reservation_date']} {$startCarbon->format('H:i')} - {$endCarbon->format('H:i')} WIB) dengan total tagihan Rp " . number_format($newTotalPrice, 0, ',', '.') . ".");
+        return back()->with('success', "Berhasil mengubah jadwal / data pesanan {$reservation->code}! Jadwal kini dipindahkan ke {$field->name} ({$reservationDateStr} {$startCarbon->format('H:i')} - {$endCarbon->format('H:i')} WIB) dengan total tagihan Rp " . number_format($newTotalPrice, 0, ',', '.') . ".");
     }
 
     /**
@@ -1360,5 +1399,119 @@ class AdminController extends Controller
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'max-age=0',
         ]);
+    }
+
+    /**
+     * Download PDF financial report of paid bookings for a selected date range (defaults to current month).
+     */
+    public function exportPdf(Request $request)
+    {
+        $user = auth()->user();
+        if (! $user || ! $user->isAdmin()) {
+            abort(403, 'Hanya admin yang dapat mengunduh laporan.');
+        }
+
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+        ]);
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $startInput = $validated['start_date'] ?? null;
+        $endInput = $validated['end_date'] ?? null;
+
+        if ($startInput && $endInput) {
+            $startDate = Carbon::parse($startInput, 'Asia/Jakarta')->startOfDay();
+            $endDate = Carbon::parse($endInput, 'Asia/Jakarta')->endOfDay();
+        } elseif ($startInput) {
+            $startDate = Carbon::parse($startInput, 'Asia/Jakarta')->startOfDay();
+            $endDate = $startDate->copy()->endOfMonth()->endOfDay();
+        } elseif ($endInput) {
+            $endDate = Carbon::parse($endInput, 'Asia/Jakarta')->endOfDay();
+            $startDate = $endDate->copy()->startOfMonth()->startOfDay();
+        } else {
+            $startDate = $nowWib->copy()->startOfMonth()->startOfDay();
+            $endDate = $nowWib->copy()->endOfMonth()->endOfDay();
+        }
+
+        if ($endDate->lt($startDate)) {
+            return back()->with('error', 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.');
+        }
+
+        $startDateStr = $startDate->toDateString();
+        $endDateStr = $endDate->toDateString();
+
+        $paidStatuses = ['confirmed', 'paid', 'lunas'];
+
+        $paidReservations = Reservation::with(['field', 'user', 'transaction'])
+            ->whereDate('reservation_date', '>=', $startDateStr)
+            ->whereDate('reservation_date', '<=', $endDateStr)
+            ->whereIn(DB::raw('LOWER(status)'), $paidStatuses)
+            ->orderBy('reservation_date', 'asc')
+            ->orderBy('start_time', 'asc')
+            ->get();
+
+        $indoMonthsFull = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $formatIndoDate = function (Carbon $dt) use ($indoMonthsFull): string {
+            return $dt->day . ' ' . $indoMonthsFull[$dt->month] . ' ' . $dt->year;
+        };
+
+        $rows = $paidReservations->map(function (Reservation $r) use ($formatIndoDate) {
+            $name = trim((string) ($r->customer_name ?? ''));
+            if ($name !== '' && strcasecmp($name, 'admin') !== 0) {
+                $customerName = ucwords(strtolower($name));
+            } elseif ($r->user && ! $r->user->isAdmin() && strcasecmp($r->user->name, 'admin') !== 0) {
+                $customerName = ucwords(strtolower(trim($r->user->name)));
+            } else {
+                $customerName = 'Pelanggan Tamu';
+            }
+
+            $playDate = Carbon::parse($r->reservation_date, 'Asia/Jakarta');
+            $startTime = is_object($r->start_time) ? $r->start_time->format('H:i') : substr((string) $r->start_time, 0, 5);
+            $endTime = is_object($r->end_time) ? $r->end_time->format('H:i') : substr((string) $r->end_time, 0, 5);
+            $nominal = (float) ($r->total_price ?: ($r->transaction?->amount ?? 0));
+
+            return [
+                'booking_code' => $r->code,
+                'customer_name' => $customerName,
+                'field_name' => $r->field?->name ?? '-',
+                'play_date' => $formatIndoDate($playDate),
+                'play_time' => "{$startTime} - {$endTime} WIB",
+                'duration_hours' => (float) ($r->duration_hours ?: 1),
+                'payment_method' => strtoupper((string) ($r->transaction?->payment_method ?: ($r->payment_method ?: 'Tunai/Transfer'))),
+                'nominal' => $nominal,
+            ];
+        });
+
+        $totalRevenue = (float) $rows->sum('nominal');
+        $totalHours = (float) $rows->sum('duration_hours');
+        $totalBookings = $rows->count();
+
+        $periodLabel = ($startDateStr === $endDateStr)
+            ? $formatIndoDate($startDate)
+            : $formatIndoDate($startDate) . ' s/d ' . $formatIndoDate($endDate);
+
+        $venueSettings = Setting::getAllSettings();
+        $printedAt = $formatIndoDate($nowWib) . ', ' . $nowWib->format('H:i') . ' WIB';
+        $printedBy = $user->name;
+
+        $pdf = Pdf::loadView('admin.reports.financial_pdf', compact(
+            'rows',
+            'totalRevenue',
+            'totalHours',
+            'totalBookings',
+            'periodLabel',
+            'venueSettings',
+            'printedAt',
+            'printedBy'
+        ))->setPaper('a4', 'portrait');
+
+        $fileName = "Laporan_Keuangan_SM_Sport_{$startDateStr}_sd_{$endDateStr}.pdf";
+
+        if ((string) $request->query('inline', '0') === '1') {
+            return $pdf->stream($fileName);
+        }
+
+        return $pdf->download($fileName);
     }
 }

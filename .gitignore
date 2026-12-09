@@ -1,10 +1,13 @@
 *.log
+*.sqlite
+*.sqlite-journal
 .DS_Store
 .env
 .env.*
 !.env.example
 .phpactor.json
 .phpunit.result.cache
+/database/*.sqlite*
 /.fleet
 /.idea
 /.nova
@@ -16,7 +19,11 @@
 /public/build
 /public/hot
 /public/storage
+/public/uploads/payment_proofs/*
 /storage/*.key
+/storage/app/public/*
+!/storage/app/public/.gitignore
+/storage/logs/*.log
 /storage/pail
 /vendor
 Homestead.json

@@ -19,6 +19,11 @@
         grid-template-columns: 1fr;
         gap: 16px;
     }
+    .about-spec-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
     @media (min-width: 640px) {
         .about-grid-3 {
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -30,6 +35,11 @@
     @media (min-width: 768px) {
         .about-grid-2 {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    @media (min-width: 992px) {
+        .about-spec-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
         }
     }
     @media (min-width: 1024px) {
@@ -63,6 +73,9 @@
         border: 1px solid #e2e8f0;
         border-radius: 12px;
         padding: 20px;
+        display: flex;
+        flex-direction: column;
+        height: 100%;
         transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
     }
     .about-spec-card:hover {
@@ -73,10 +86,11 @@
     .about-photo-frame {
         position: relative;
         width: 100%;
-        height: 256px;
+        height: 224px;
         border-radius: 12px;
         overflow: hidden;
         background: #f8fafc;
+        flex-shrink: 0;
     }
     .about-photo-frame img {
         width: 100%;
@@ -181,9 +195,12 @@
         opacity: 1;
         transform: translateY(0);
     }
+    .about-sections-stack > section + section {
+        margin-top: 1.5rem;
+    }
 </style>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" style="max-width: 72rem; margin-left: auto; margin-right: auto; padding-top: 2rem; padding-bottom: 2rem;">
+<div class="about-sections-stack max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" style="max-width: 72rem; margin-left: auto; margin-right: auto; padding-top: 2rem; padding-bottom: 2rem;">
 
     <!-- BAGIAN 1: HERO PROFIL -->
     <section class="about-card about-hero-card reveal-section rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-emerald-50/70 border-t-4 border-t-[#0d8a53] p-6 sm:p-8 shadow-sm opacity-0 translate-y-4 transition-all duration-700 ease-out" style="padding: 24px 28px;">
@@ -198,6 +215,13 @@
         <p class="text-muted mb-4" style="max-width: 760px; line-height: 1.7; font-size: 0.96rem;">
             SM Sport Center adalah fasilitas olahraga futsal dan badminton yang berlokasi di Jati Padang, Pasar Minggu, Jakarta Selatan. Kami menyediakan lapangan yang terawat, pencahayaan yang memadai, serta sistem pemesanan jadwal daring agar pengunjung dapat melihat ketersediaan jam bermain secara langsung tanpa harus datang ke lokasi terlebih dahulu.
         </p>
+
+        <div class="mb-4 d-flex flex-wrap align-items-center gap-2">
+            <a href="{{ route('beranda') }}" class="btn btn-primary about-cta-btn fw-semibold shadow-sm d-inline-flex align-items-center gap-2" style="background-color: #0d8a53 !important; border-color: #0d8a53 !important; border-radius: 10px; padding: 10px 20px;">
+                <span>Lihat Jadwal &amp; Booking Sekarang</span>
+                <span class="about-cta-arrow" aria-hidden="true">→</span>
+            </a>
+        </div>
 
         <!-- 3 Kartu Angka Ringkas -->
         <div class="about-grid-3">
@@ -223,38 +247,61 @@
             <p class="small text-muted mb-0">Permukaan lapangan dirawat berkala agar nyaman dan aman digunakan bermain.</p>
         </div>
 
-        <div class="about-grid-2">
-            <!-- Kartu Futsal -->
+        <div class="about-spec-grid grid grid-cols-1 lg:grid-cols-3">
+            <!-- Kartu Futsal 1: Interlock Vinyl FIFA -->
             <div class="about-spec-card group rounded-xl border border-slate-200 bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-md">
                 <div class="about-photo-frame overflow-hidden rounded-xl mb-3">
-                    <img src="{{ asset('images/futsal-arena.jpg') }}" alt="Lapangan Futsal SM Sport Center" class="w-full h-64 object-cover rounded-xl transition duration-500 group-hover:scale-105">
+                    <img src="{{ asset('images/futsal-arena.jpg') }}" alt="Lapangan Futsal 1 Interlock Vinyl FIFA SM Sport Center" class="w-full h-56 object-cover rounded-xl transition duration-500 group-hover:scale-105">
                 </div>
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                    <h3 class="h6 fw-bold mb-0" style="color: #0f172a;">Lapangan Futsal</h3>
-                    <span class="px-2.5 py-0.5 rounded-pill fw-semibold" style="background-color: #ecfdf5; color: #0d8a53; font-size: 0.72rem;">Interlock &amp; Rumput Sintetis</span>
+                <div class="mb-2">
+                    <h3 class="h6 fw-bold mb-2" style="color: #0f172a;">Lapangan Futsal 1</h3>
+                    <span class="d-inline-block rounded-pill fw-semibold" style="background-color: #ecfdf5; color: #0d8a53; font-size: 0.72rem; padding: 4px 10px;">
+                        Interlock Vinyl FIFA
+                    </span>
                 </div>
                 <div class="small fw-semibold mb-2" style="color: #0d8a53;">
                     <i class="bi bi-rulers me-1"></i> Standar FIFA • 25m × 15m (10 Pemain / 5 vs 5)
                 </div>
                 <p class="small text-muted mb-0" style="line-height: 1.65;">
-                    Tersedia pilihan lantai <strong>Interlock Vinyl standar FIFA</strong> yang memiliki daya cengkeram stabil dan <strong>Rumput Sintetis Premium</strong> dengan bantalan empuk untuk mengurangi risiko cedera saat berlari dan berbelok.
+                    Menggunakan lantai <strong>Interlock Vinyl standar FIFA</strong> dengan daya cengkeram stabil dan pantulan bola merata, ideal untuk permainan cepat dan akurat.
                 </p>
             </div>
 
-            <!-- Kartu Badminton -->
+            <!-- Kartu Futsal 2: Rumput Sintetis Premium -->
             <div class="about-spec-card group rounded-xl border border-slate-200 bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-md">
                 <div class="about-photo-frame overflow-hidden rounded-xl mb-3">
-                    <img src="{{ asset('images/badminton-arena.jpg') }}" alt="Lapangan Badminton SM Sport Center" class="w-full h-64 object-cover rounded-xl transition duration-500 group-hover:scale-105">
+                    <img src="{{ asset('images/futsal-sintetis.jpg') }}" alt="Lapangan Futsal 2 Rumput Sintetis Premium SM Sport Center" class="w-full h-56 object-cover rounded-xl transition duration-500 group-hover:scale-105">
                 </div>
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                    <h3 class="h6 fw-bold mb-0" style="color: #0f172a;">Lapangan Badminton</h3>
-                    <span class="px-2.5 py-0.5 rounded-pill fw-semibold" style="background-color: #eff6ff; color: #1d4ed8; font-size: 0.72rem;">Karpet Vinyl Standar BWF</span>
+                <div class="mb-2">
+                    <h3 class="h6 fw-bold mb-2" style="color: #0f172a;">Lapangan Futsal 2</h3>
+                    <span class="d-inline-block rounded-pill fw-semibold" style="background-color: #ecfdf5; color: #0d8a53; font-size: 0.72rem; padding: 4px 10px;">
+                        Rumput Sintetis Premium
+                    </span>
                 </div>
-                <div class="small fw-semibold mb-2" style="color: #1d4ed8;">
-                    <i class="bi bi-rulers me-1"></i> Standar BWF • 13,40m × 6,10m (Ganda) / 5,18m (Tunggal)
+                <div class="small fw-semibold mb-2" style="color: #0d8a53;">
+                    <i class="bi bi-rulers me-1"></i> Standar FIFA • 25m × 15m (10 Pemain / 5 vs 5)
                 </div>
                 <p class="small text-muted mb-0" style="line-height: 1.65;">
-                    Menggunakan <strong>Karpet Vinyl Standar BWF</strong> anti-selip dengan garis lapangan yang jelas, jarak antar-lapangan yang lega, serta tata lampu yang tidak menyilaukan pandangan pemain.
+                    Dilapisi <strong>Rumput Sintetis Premium</strong> dengan bantalan empuk peredam cedera untuk kenyamanan ekstra saat berlari, berbelok, dan bertanding 5 vs 5.
+                </p>
+            </div>
+
+            <!-- Kartu Badminton: Karpet Vinyl Standar BWF -->
+            <div class="about-spec-card group rounded-xl border border-slate-200 bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-md">
+                <div class="about-photo-frame overflow-hidden rounded-xl mb-3">
+                    <img src="{{ asset('images/badminton-arena.jpg') }}" alt="Lapangan Badminton Karpet Vinyl Standar BWF SM Sport Center" class="w-full h-56 object-cover rounded-xl transition duration-500 group-hover:scale-105">
+                </div>
+                <div class="mb-2">
+                    <h3 class="h6 fw-bold mb-2" style="color: #0f172a;">Lapangan Badminton</h3>
+                    <span class="d-inline-block rounded-pill fw-semibold" style="background-color: #eff6ff; color: #1d4ed8; font-size: 0.72rem; padding: 4px 10px;">
+                        Karpet Vinyl Standar BWF
+                    </span>
+                </div>
+                <div class="small fw-semibold mb-2" style="color: #1d4ed8;">
+                    <i class="bi bi-rulers me-1"></i> Standar BWF • 13,40m × 6,10m (Ganda / Tunggal)
+                </div>
+                <p class="small text-muted mb-0" style="line-height: 1.65;">
+                    Menggunakan <strong>Karpet Vinyl Standar BWF</strong> anti-selip dengan garis lapangan yang jelas (5,18m tunggal), jarak antar-lapangan lega, serta tata lampu yang tidak menyilaukan.
                 </p>
             </div>
         </div>
@@ -344,7 +391,7 @@
                 <span class="about-rule-num fw-bold group-hover:bg-[#0d8a53] group-hover:text-white transition-colors duration-300">4</span>
                 <div>
                     <div class="fw-semibold small text-dark mb-0.5">Konfirmasi DP &amp; Pelunasan</div>
-                    <div class="small text-muted">Setelah mengisi formulir pemesanan, segera lakukan konfirmasi pembayaran DP atau lunas melalui WhatsApp Admin sebelum batas waktu kedaluwarsa.</div>
+                    <div class="small text-muted">Setelah mengisi formulir pemesanan, segera lakukan konfirmasi pembayaran DP atau lunas melalui WhatsApp Admin dalam batas waktu <strong>10 menit</strong> sebelum slot kedaluwarsa dan terlepas otomatis.</div>
                 </div>
             </div>
         </div>

@@ -128,7 +128,11 @@
                             </div>
 
                             <!-- Input Date Fallback / Custom Date Picker -->
-                            <div id="customDatePickerWrapper" class="mt-2 d-none">
+                            @php
+                                $maxQuickDateStr = $todayWib->copy()->addDays(13)->format('Y-m-d');
+                                $showCustomPickerInit = ($initialDate > $maxQuickDateStr);
+                            @endphp
+                            <div id="customDatePickerWrapper" class="mt-2 {{ $showCustomPickerInit ? '' : 'd-none' }}">
                                 <div class="input-group input-group-sm" style="max-width: 260px;">
                                     <span class="input-group-text bg-white"><i class="bi bi-calendar"></i></span>
                                     <input type="date" 

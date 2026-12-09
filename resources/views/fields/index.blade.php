@@ -10,8 +10,11 @@
             <h1 class="h4 fw-bold text-dark mb-0">Daftar Lapangan Olahraga</h1>
             <p class="text-muted small mb-0">SM Sport Center • 08:00 - 23:00 WIB • Jati Padang, Pasar Minggu</p>
         </div>
-        <div>
+        <div class="d-flex flex-wrap gap-2">
             @if(auth()->check() && auth()->user()->isAdmin())
+                <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm px-3 shadow-sm">
+                    <i class="bi bi-arrow-left me-1"></i> Dashboard Admin
+                </a>
                 <a href="{{ route('admin.fields.create') }}" class="btn btn-primary btn-sm px-3 shadow-sm">
                     <i class="bi bi-plus-circle me-1"></i> Tambah Lapangan
                 </a>
@@ -68,9 +71,9 @@
                             </div>
                             <div class="d-flex align-items-center">
                                 <span class="text-secondary" style="width: 80px;">Status:</span>
-                                <span class="badge {{ $field->status === 'available' ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' }} py-0.5 px-1.5 fw-semibold" style="font-size: 0.72rem;">
+                                <span class="badge {{ $field->status === 'available' ? 'bg-success-subtle text-success' : ($field->status === 'maintenance' ? 'bg-warning-subtle text-warning-emphasis' : 'bg-danger-subtle text-danger') }} py-0.5 px-1.5 fw-semibold" style="font-size: 0.72rem;">
                                     <i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i>
-                                    {{ $field->status === 'available' ? 'Tersedia' : 'Maintenance' }}
+                                    {{ $field->status === 'available' ? 'Aktif / Tersedia' : ($field->status === 'maintenance' ? 'Maintenance' : 'Tidak Tersedia') }}
                                 </span>
                             </div>
                         </div>

@@ -20,10 +20,12 @@ class StoreFieldRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isUpdate = $this->isMethod('PUT') || $this->isMethod('PATCH');
+
         return [
             'name' => ['required', 'string', 'max:255'],
-            'type' => ['required', 'in:futsal,badminton'],
-            'capacity' => ['required', 'integer', 'min:1'],
+            'type' => $isUpdate ? ['sometimes', 'required', 'in:futsal,badminton'] : ['required', 'in:futsal,badminton'],
+            'capacity' => $isUpdate ? ['sometimes', 'required', 'integer', 'min:1'] : ['required', 'integer', 'min:1'],
             'price_per_hour' => ['required', 'numeric', 'min:0'],
             'status' => ['required', 'in:available,unavailable,maintenance'],
             'description' => ['nullable', 'string', 'max:1000'],

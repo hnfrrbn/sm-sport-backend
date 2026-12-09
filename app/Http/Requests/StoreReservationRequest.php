@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreReservationRequest extends FormRequest
@@ -43,9 +44,11 @@ class StoreReservationRequest extends FormRequest
      */
     public function rules(): array
     {
+        $todayWib = Carbon::now('Asia/Jakarta')->toDateString();
+
         return [
             'field_id' => ['required', 'exists:fields,id'],
-            'reservation_date' => ['required', 'date', 'after_or_equal:today'],
+            'reservation_date' => ['required', 'date', 'after_or_equal:' . $todayWib],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'customer_name' => ['required', 'string', 'min:3', 'max:100'],
