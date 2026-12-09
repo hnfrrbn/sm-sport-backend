@@ -720,6 +720,8 @@ class AdminController extends Controller
                     'duration_hours' => $durationHours,
                     'total_price' => $totalPrice,
                     'status' => $validated['payment_status'] === 'paid' ? 'confirmed' : 'pending',
+                    'payment_method' => $validated['payment_method'],
+                    'wa_confirmed_at' => $validated['payment_status'] === 'pending' ? Carbon::now('Asia/Jakarta') : null,
                     'booking_code' => $bookingCode,
                     'customer_name' => $validated['customer_name'],
                     'customer_phone' => $validated['customer_phone'],
@@ -768,6 +770,15 @@ class AdminController extends Controller
         if ($repeatWeeks > 1) {
             return redirect()->route('admin.dashboard')->with([
                 'success' => "Booking Member Rutin ({$repeatWeeks} minggu berturut-turut) atas nama {$validated['customer_name']} berhasil dibuat!",
+            ]);
+        }
+
+        if ($validated['payment_status'] === 'pending') {
+            return redirect()->route('reservations.show', [
+                'reservation' => $firstReservation->id,
+                'code' => $firstReservation->booking_code,
+            ])->with([
+                'success' => "Booking manual (Belum Lunas) atas nama {$validated['customer_name']} berhasil dibuat! Pesanan kini menunggu konfirmasi pelunasan.",
             ]);
         }
 

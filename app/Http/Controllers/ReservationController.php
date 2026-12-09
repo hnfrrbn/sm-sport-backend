@@ -459,20 +459,7 @@ class ReservationController extends Controller
         Reservation::expireStalePending();
         $reservation->refresh();
 
-        $user = Auth::user();
-        $codeParam = $request->query('code');
-        $sessionCode = session('last_booking_code');
-
-        $isAuthorized = false;
-        if ($user && ($user->isAdmin() || $user->id === $reservation->user_id)) {
-            $isAuthorized = true;
-        } elseif ($codeParam && (strtoupper($codeParam) === strtoupper($reservation->booking_code))) {
-            $isAuthorized = true;
-        } elseif ($sessionCode && (strtoupper($sessionCode) === strtoupper($reservation->booking_code))) {
-            $isAuthorized = true;
-        }
-
-        if (! $isAuthorized) {
+        if (! $this->canAccessReservation($request, $reservation)) {
             return redirect()->route('reservations.check')->with('error', 'Akses ditolak. Silakan masukkan Kode Booking atau Nomor WhatsApp yang sesuai untuk melihat rincian pesanan.');
         }
 
@@ -486,11 +473,18 @@ class ReservationController extends Controller
      */
     public function createTransaction(Request $request, Reservation $reservation)
     {
+        if (! $this->canAccessReservation($request, $reservation)) {
+            abort(403, 'Akses tidak diizinkan untuk membuat transaksi pesanan ini.');
+        }
+
         if ($reservation->transaction) {
             return response()->json(['ok' => true, 'transaction_id' => $reservation->transaction->id]);
         }
 
-        $paymentMethod = $request->input('payment_method', 'transfer');
+        $validated = $request->validate([
+            'payment_method' => ['nullable', 'string', 'max:50'],
+        ]);
+        $paymentMethod = $validated['payment_method'] ?? 'transfer';
 
         $transaction = Transaction::create([
             'user_id' => $reservation->user_id,
@@ -582,22 +576,11 @@ class ReservationController extends Controller
      */
     public function cancel(Request $request, Reservation $reservation)
     {
-        $user = Auth::user();
-        $codeParam = $request->input('code', $request->query('code'));
-        $sessionCode = session('last_booking_code');
-
-        $canCancel = false;
-        if ($user && ($user->isAdmin() || $user->id === $reservation->user_id)) {
-            $canCancel = true;
-        } elseif ($codeParam && (strtoupper($codeParam) === strtoupper($reservation->booking_code))) {
-            $canCancel = true;
-        } elseif ($sessionCode && (strtoupper($sessionCode) === strtoupper($reservation->booking_code))) {
-            $canCancel = true;
-        }
-
-        if (! $canCancel) {
+        if (! $this->canAccessReservation($request, $reservation)) {
             abort(403, 'Akses tidak diizinkan untuk membatalkan pesanan ini.');
         }
+
+        $user = Auth::user();
 
         $validated = $request->validate([
             'cancellation_reason' => ['nullable', 'string', 'max:1000'],
@@ -693,6 +676,10 @@ class ReservationController extends Controller
      */
     public function uploadProof(Request $request, Reservation $reservation)
     {
+        if (! $this->canAccessReservation($request, $reservation)) {
+            abort(403, 'Akses tidak diizinkan untuk mengunggah bukti pembayaran pesanan ini.');
+        }
+
         $request->validate([
             'payment_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ]);
@@ -760,20 +747,7 @@ class ReservationController extends Controller
                 ->with('warning', 'Struk bukti booking belum tersedia karena pembayaran belum Lunas.');
         }
 
-        $user = Auth::user();
-        $codeParam = $request->query('code');
-        $sessionCode = session('last_booking_code');
-
-        $isAuthorized = false;
-        if ($user && ($user->isAdmin() || $user->id === $reservation->user_id)) {
-            $isAuthorized = true;
-        } elseif ($codeParam && (strtoupper($codeParam) === strtoupper($reservation->booking_code))) {
-            $isAuthorized = true;
-        } elseif ($sessionCode && (strtoupper($sessionCode) === strtoupper($reservation->booking_code))) {
-            $isAuthorized = true;
-        }
-
-        if (! $isAuthorized) {
+        if (! $this->canAccessReservation($request, $reservation)) {
             return redirect()->route('reservations.check')->with('error', 'Akses ditolak. Silakan masukkan Kode Booking untuk melihat struk/tiket.');
         }
 
@@ -819,6 +793,35 @@ class ReservationController extends Controller
         }
 
         return view('reservations.check', compact('reservations', 'query', 'searched'));
+    }
+
+    /**
+     * Check whether the current actor (admin, owner, or guest with matching booking code/session)
+     * is authorized to access or mutate the given reservation.
+     */
+    private function canAccessReservation(Request $request, Reservation $reservation): bool
+    {
+        $user = Auth::user();
+        if ($user instanceof \App\Models\User && ($user->isAdmin() || $user->id === $reservation->user_id)) {
+            return true;
+        }
+
+        $bookingCode = trim((string) $reservation->booking_code);
+        if ($bookingCode === '') {
+            return false;
+        }
+
+        $codeParam = trim((string) $request->input('code', $request->query('code', '')));
+        if ($codeParam !== '' && hash_equals(strtoupper($bookingCode), strtoupper($codeParam))) {
+            return true;
+        }
+
+        $sessionCode = trim((string) session('last_booking_code', ''));
+        if ($sessionCode !== '' && hash_equals(strtoupper($bookingCode), strtoupper($sessionCode))) {
+            return true;
+        }
+
+        return false;
     }
 
     /**

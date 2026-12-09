@@ -473,4 +473,61 @@ class ReservationDoubleBookingTest extends TestCase
         $rescheduleInvalidTime->assertOk();
         $rescheduleInvalidTime->assertSee('Format jam mulai main tidak valid');
     }
+
+    public function test_manual_booking_with_pending_payment_sets_wa_confirmed_redirects_to_show_and_survives_10_minute_draft_expiry(): void
+    {
+        $admin = User::create([
+            'name' => 'Admin Venue',
+            'email' => 'admin-' . uniqid() . '@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+        ]);
+
+        $field = Field::create([
+            'name' => 'Futsal 1',
+            'type' => 'futsal',
+            'capacity' => 10,
+            'price_per_hour' => 150000,
+            'status' => 'available',
+            'description' => 'Interlock Vinyl',
+        ]);
+
+        $tomorrow = now('Asia/Jakarta')->addDay()->toDateString();
+
+        $this->actingAs($admin);
+
+        $response = $this->post('/admin/manual-booking', [
+            'customer_name' => 'Pelanggan Kasir Pending',
+            'customer_phone' => '081355556666',
+            'field_id' => $field->id,
+            'reservation_date' => $tomorrow,
+            'start_time' => '16:00',
+            'end_time' => '17:00',
+            'payment_status' => 'pending',
+            'payment_method' => 'cash',
+            'repeat_weeks' => 1,
+        ]);
+
+        $reservation = Reservation::firstOrFail();
+
+        $response->assertRedirect(route('reservations.show', [
+            'reservation' => $reservation->id,
+            'code' => $reservation->booking_code,
+        ]));
+
+        $this->assertSame('pending', $reservation->status);
+        $this->assertSame('cash', $reservation->payment_method);
+        $this->assertNotNull($reservation->wa_confirmed_at);
+
+        // Even after 11 minutes, it must NOT expire as an unconfirmed 10-minute WA draft
+        Reservation::whereKey($reservation->id)->update([
+            'created_at' => now()->subMinutes(11),
+        ]);
+
+        $dashboard = $this->get('/admin/dashboard');
+        $dashboard->assertOk();
+        $dashboard->assertSee($reservation->booking_code);
+
+        $this->assertSame('pending', $reservation->fresh()->status);
+    }
 }
