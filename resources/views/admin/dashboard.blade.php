@@ -571,43 +571,50 @@
                                     </div>
                                 </td>
                                 <td class="text-center">
+                                    @php $isPendingPast = $rsv->isPastSchedule(); @endphp
                                     <div class="d-flex justify-content-center align-items-center gap-1.5">
-                                        <!-- Tombol Konfirmasi Lunas -->
-                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi LUNAS pesanan {{ $rsv->code }} dan kunci jadwal?')">
-                                            @csrf
-                                            <input type="hidden" name="status" value="confirmed">
-                                            <button type="submit" class="btn btn-sm btn-success fw-bold px-2.5 py-1 shadow-sm d-flex align-items-center gap-1" title="Tandai Lunas">
-                                                <i class="bi bi-check-circle-fill"></i> Lunas
-                                            </button>
-                                        </form>
+                                        @if(!$isPendingPast)
+                                            <!-- Tombol Konfirmasi Lunas -->
+                                            <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi LUNAS pesanan {{ $rsv->code }} dan kunci jadwal?')">
+                                                @csrf
+                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit" class="btn btn-sm btn-success fw-bold px-2.5 py-1 shadow-sm d-flex align-items-center gap-1" title="Tandai Lunas">
+                                                    <i class="bi bi-check-circle-fill"></i> Lunas
+                                                </button>
+                                            </form>
 
-                                        <!-- Tombol Batalkan -->
-                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }} dan buka slot jam?')">
-                                            @csrf
-                                            <input type="hidden" name="status" value="cancelled">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold px-2 py-1" title="Batalkan Pesanan">
-                                                <i class="bi bi-x-circle"></i> Batal
-                                            </button>
-                                        </form>
+                                            <!-- Tombol Batalkan -->
+                                            <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }} dan buka slot jam?')">
+                                                @csrf
+                                                <input type="hidden" name="status" value="cancelled">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold px-2 py-1" title="Batalkan Pesanan">
+                                                    <i class="bi bi-x-circle"></i> Batal
+                                                </button>
+                                            </form>
 
-                                        <!-- Tombol Edit / Reschedule -->
-                                        <button type="button" 
-                                                class="btn btn-sm btn-outline-warning text-dark px-2 py-1" 
-                                                title="Edit / Reschedule"
-                                                data-id="{{ $rsv->id }}"
-                                                data-code="{{ $rsv->code }}"
-                                                data-name="{{ $cName }}"
-                                                data-phone="{{ $cPhone !== '-' ? $cPhone : '' }}"
-                                                data-field-id="{{ $rsv->field_id }}"
-                                                data-date="{{ \Carbon\Carbon::parse($rsv->reservation_date)->format('Y-m-d') }}"
-                                                data-start="{{ \Carbon\Carbon::parse($rsv->start_time)->format('H:i') }}"
-                                                data-duration="{{ $rsv->duration_hours ?: $rsv->calculateDuration() }}"
-                                                data-status="{{ $rsv->status }}"
-                                                data-total="{{ (int)$rsv->total_price }}"
-                                                data-notes="{{ $rsv->notes ?? '' }}"
-                                                onclick="openRescheduleModal(this)">
-                                            <i class="bi bi-pencil-square text-warning-emphasis"></i>
-                                        </button>
+                                            <!-- Tombol Edit / Reschedule -->
+                                            <button type="button" 
+                                                    class="btn btn-sm btn-outline-warning text-dark px-2 py-1" 
+                                                    title="Edit / Reschedule"
+                                                    data-id="{{ $rsv->id }}"
+                                                    data-code="{{ $rsv->code }}"
+                                                    data-name="{{ $cName }}"
+                                                    data-phone="{{ $cPhone !== '-' ? $cPhone : '' }}"
+                                                    data-field-id="{{ $rsv->field_id }}"
+                                                    data-date="{{ \Carbon\Carbon::parse($rsv->reservation_date)->format('Y-m-d') }}"
+                                                    data-start="{{ \Carbon\Carbon::parse($rsv->start_time)->format('H:i') }}"
+                                                    data-duration="{{ $rsv->duration_hours ?: $rsv->calculateDuration() }}"
+                                                    data-status="{{ $rsv->status }}"
+                                                    data-total="{{ (int)$rsv->total_price }}"
+                                                    data-notes="{{ $rsv->notes ?? '' }}"
+                                                    onclick="openRescheduleModal(this)">
+                                                <i class="bi bi-pencil-square text-warning-emphasis"></i>
+                                            </button>
+                                        @else
+                                            <span class="badge bg-light text-muted border fw-normal py-1 px-2" title="Jadwal sudah lewat">
+                                                <i class="bi bi-clock-history me-1"></i>Jadwal sudah lewat
+                                            </span>
+                                        @endif
 
                                         <!-- Tombol Struk -->
                                         <a href="{{ route('reservations.ticket', $rsv->id) }}?code={{ $rsv->code }}" target="_blank" class="btn btn-sm btn-outline-secondary px-2 py-1" title="Cetak Struk PDF">
@@ -718,6 +725,7 @@
                             $normalizedStatus = in_array(strtolower($rsv->status), ['confirmed', 'paid', 'lunas']) ? 'confirmed' : (strtolower($rsv->status) === 'cancelled' ? 'cancelled' : 'pending');
                             $searchKeywords = strtolower($rsv->code . ' ' . $cName . ' ' . $cPhone);
                             $waUrl = $rsv->admin_whatsapp_url;
+                            $isPastSchedule = $rsv->isPastSchedule();
                         @endphp
                         <tr class="rsv-row-item"
                             data-today="{{ $isToday ? '1' : '0' }}"
@@ -765,56 +773,64 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1.5 align-items-center flex-shrink-0">
-                                    @if($rsv->status === 'pending')
-                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi Lunas pesanan {{ $rsv->code }}?')">
-                                            @csrf
-                                            <input type="hidden" name="status" value="confirmed">
-                                            <button type="submit" class="btn btn-sm btn-success p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Tandai Lunas">
-                                                <i class="bi bi-check-lg"></i>
-                                            </button>
-                                        </form>
-                                    @endif
+                                    @if(!$isPastSchedule)
+                                        @if($rsv->status === 'pending')
+                                            <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi Lunas pesanan {{ $rsv->code }}?')">
+                                                @csrf
+                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit" class="btn btn-sm btn-success p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Tandai Lunas">
+                                                    <i class="bi bi-check-lg"></i>
+                                                </button>
+                                            </form>
+                                        @endif
 
-                                    <button type="button" 
-                                            class="p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 hover:bg-amber-100 btn-icon-sm" 
-                                            style="background-color: #FFFBEB; border-color: #FDE68A; color: #D97706; border-radius: 0.5rem;"
-                                            title="Edit / Reschedule"
-                                            data-id="{{ $rsv->id }}"
-                                            data-code="{{ $rsv->code }}"
-                                            data-name="{{ $cName }}"
-                                            data-phone="{{ $cPhone !== '-' ? $cPhone : '' }}"
-                                            data-field-id="{{ $rsv->field_id }}"
-                                            data-date="{{ \Carbon\Carbon::parse($rsv->reservation_date)->format('Y-m-d') }}"
-                                            data-start="{{ \Carbon\Carbon::parse($rsv->start_time)->format('H:i') }}"
-                                            data-duration="{{ $rsv->duration_hours ?: $rsv->calculateDuration() }}"
-                                            data-status="{{ $rsv->status }}"
-                                            data-total="{{ (int)$rsv->total_price }}"
-                                            data-notes="{{ $rsv->notes ?? '' }}"
-                                            onclick="openRescheduleModal(this)">
-                                        <i class="bi bi-pencil-square"></i>
-                                    </button>
+                                        <button type="button" 
+                                                class="p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 hover:bg-amber-100 btn-icon-sm" 
+                                                style="background-color: #FFFBEB; border-color: #FDE68A; color: #D97706; border-radius: 0.5rem;"
+                                                title="Edit / Reschedule"
+                                                data-id="{{ $rsv->id }}"
+                                                data-code="{{ $rsv->code }}"
+                                                data-name="{{ $cName }}"
+                                                data-phone="{{ $cPhone !== '-' ? $cPhone : '' }}"
+                                                data-field-id="{{ $rsv->field_id }}"
+                                                data-date="{{ \Carbon\Carbon::parse($rsv->reservation_date)->format('Y-m-d') }}"
+                                                data-start="{{ \Carbon\Carbon::parse($rsv->start_time)->format('H:i') }}"
+                                                data-duration="{{ $rsv->duration_hours ?: $rsv->calculateDuration() }}"
+                                                data-status="{{ $rsv->status }}"
+                                                data-total="{{ (int)$rsv->total_price }}"
+                                                data-notes="{{ $rsv->notes ?? '' }}"
+                                                onclick="openRescheduleModal(this)">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
 
-                                    @if($rsv->status !== 'cancelled')
-                                        <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }}? Slot jam akan dibuka kembali dan tidak dihitung ke pendapatan.')">
-                                            @csrf
-                                            <input type="hidden" name="status" value="cancelled">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Batalkan Pesanan">
-                                                <i class="bi bi-x-circle"></i>
-                                            </button>
-                                        </form>
+                                        @if($rsv->status !== 'cancelled')
+                                            <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }}? Slot jam akan dibuka kembali dan tidak dihitung ke pendapatan.')">
+                                                @csrf
+                                                <input type="hidden" name="status" value="cancelled">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Batalkan Pesanan">
+                                                    <i class="bi bi-x-circle"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    @else
+                                        <span class="badge bg-light text-muted border fw-normal py-1 px-2" title="Jadwal sudah lewat">
+                                            <i class="bi bi-clock-history me-1"></i>Jadwal sudah lewat
+                                        </span>
                                     @endif
 
                                     <a href="{{ route('reservations.ticket', $rsv->id) }}?code={{ $rsv->code }}" class="btn btn-sm btn-outline-secondary p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" target="_blank" title="Cetak Struk PDF">
                                         <i class="bi bi-ticket-detailed"></i>
                                     </a>
 
-                                    <form action="{{ route('admin.reservations.destroy', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('YAKIN HAPUS PERMANEN pesanan {{ $rsv->code }} ({{ $cName }})? Data yang dihapus tidak dapat dipulihkan.')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Hapus Reservasi">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
+                                    @if(!$isPastSchedule)
+                                        <form action="{{ route('admin.reservations.destroy', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('YAKIN HAPUS PERMANEN pesanan {{ $rsv->code }} ({{ $cName }})? Data yang dihapus tidak dapat dipulihkan.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Hapus Reservasi">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -851,6 +867,7 @@
                     $normalizedStatus = in_array(strtolower($rsv->status), ['confirmed', 'paid', 'lunas']) ? 'confirmed' : (strtolower($rsv->status) === 'cancelled' ? 'cancelled' : 'pending');
                     $searchKeywords = strtolower($rsv->code . ' ' . $cName . ' ' . $cPhone);
                     $waUrl = $rsv->admin_whatsapp_url;
+                    $isPastSchedule = $rsv->isPastSchedule();
                 @endphp
                 <div class="p-3 space-y-1.5 bg-white border-bottom rsv-card-item"
                      data-today="{{ $isToday ? '1' : '0' }}"
@@ -889,52 +906,60 @@
                             </span>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0 d-inline-flex align-items-center gap-1 flex-shrink-0">
-                            @if($rsv->status === 'pending')
-                                <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi Lunas {{ $rsv->code }}?')">
-                                    @csrf
-                                    <input type="hidden" name="status" value="confirmed">
-                                    <button type="submit" class="btn btn-sm btn-success p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Tandai Lunas">
-                                        <i class="bi bi-check-lg" style="font-size: 0.78rem;"></i>
-                                    </button>
-                                </form>
-                            @endif
-                            <button type="button" 
-                                    class="p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 hover:bg-amber-100 btn-icon-sm"
-                                    style="background-color: #FFFBEB; border-color: #FDE68A; color: #D97706; border-radius: 0.5rem;"
-                                    title="Edit / Reschedule"
-                                    data-id="{{ $rsv->id }}"
-                                    data-code="{{ $rsv->code }}"
-                                    data-name="{{ $cName }}"
-                                    data-phone="{{ $cPhone !== '-' ? $cPhone : '' }}"
-                                    data-field-id="{{ $rsv->field_id }}"
-                                    data-date="{{ \Carbon\Carbon::parse($rsv->reservation_date)->format('Y-m-d') }}"
-                                    data-start="{{ \Carbon\Carbon::parse($rsv->start_time)->format('H:i') }}"
-                                    data-duration="{{ $rsv->duration_hours ?: $rsv->calculateDuration() }}"
-                                    data-status="{{ $rsv->status }}"
-                                    data-total="{{ (int)$rsv->total_price }}"
-                                    data-notes="{{ $rsv->notes ?? '' }}"
-                                    onclick="openRescheduleModal(this)">
-                                <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
-                            </button>
-                            @if($rsv->status !== 'cancelled')
-                                <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }}?')">
-                                    @csrf
-                                    <input type="hidden" name="status" value="cancelled">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Batalkan Pesanan">
-                                        <i class="bi bi-x-circle" style="font-size: 0.78rem;"></i>
-                                    </button>
-                                </form>
+                            @if(!$isPastSchedule)
+                                @if($rsv->status === 'pending')
+                                    <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi Lunas {{ $rsv->code }}?')">
+                                        @csrf
+                                        <input type="hidden" name="status" value="confirmed">
+                                        <button type="submit" class="btn btn-sm btn-success p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Tandai Lunas">
+                                            <i class="bi bi-check-lg" style="font-size: 0.78rem;"></i>
+                                        </button>
+                                    </form>
+                                @endif
+                                <button type="button" 
+                                        class="p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 hover:bg-amber-100 btn-icon-sm"
+                                        style="background-color: #FFFBEB; border-color: #FDE68A; color: #D97706; border-radius: 0.5rem;"
+                                        title="Edit / Reschedule"
+                                        data-id="{{ $rsv->id }}"
+                                        data-code="{{ $rsv->code }}"
+                                        data-name="{{ $cName }}"
+                                        data-phone="{{ $cPhone !== '-' ? $cPhone : '' }}"
+                                        data-field-id="{{ $rsv->field_id }}"
+                                        data-date="{{ \Carbon\Carbon::parse($rsv->reservation_date)->format('Y-m-d') }}"
+                                        data-start="{{ \Carbon\Carbon::parse($rsv->start_time)->format('H:i') }}"
+                                        data-duration="{{ $rsv->duration_hours ?: $rsv->calculateDuration() }}"
+                                        data-status="{{ $rsv->status }}"
+                                        data-total="{{ (int)$rsv->total_price }}"
+                                        data-notes="{{ $rsv->notes ?? '' }}"
+                                        onclick="openRescheduleModal(this)">
+                                    <i class="bi bi-pencil-square" style="font-size: 0.78rem;"></i>
+                                </button>
+                                @if($rsv->status !== 'cancelled')
+                                    <form action="{{ route('admin.reservations.status', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Batalkan pesanan {{ $rsv->code }}?')">
+                                        @csrf
+                                        <input type="hidden" name="status" value="cancelled">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Batalkan Pesanan">
+                                            <i class="bi bi-x-circle" style="font-size: 0.78rem;"></i>
+                                        </button>
+                                    </form>
+                                @endif
+                            @else
+                                <span class="badge bg-light text-muted border fw-normal py-0.5 px-1.5" style="font-size: 0.68rem;" title="Jadwal sudah lewat">
+                                    Jadwal sudah lewat
+                                </span>
                             @endif
                             <a href="{{ route('reservations.ticket', $rsv->id) }}?code={{ $rsv->code }}" target="_blank" class="btn btn-sm btn-outline-secondary p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Cetak Struk PDF">
                                 <i class="bi bi-ticket-detailed" style="font-size: 0.78rem;"></i>
                             </a>
-                            <form action="{{ route('admin.reservations.destroy', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('YAKIN HAPUS PERMANEN {{ $rsv->code }}?')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Hapus Reservasi">
-                                    <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
-                                </button>
-                            </form>
+                            @if(!$isPastSchedule)
+                                <form action="{{ route('admin.reservations.destroy', $rsv->id) }}" method="POST" class="d-inline" onsubmit="return confirm('YAKIN HAPUS PERMANEN {{ $rsv->code }}?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger p-0 d-inline-flex align-items-center justify-content-center w-7 h-7 btn-icon-sm" title="Hapus Reservasi">
+                                        <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
+                                    </button>
+                                </form>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -1068,11 +1093,20 @@
                                 </select>
                             </div>
 
+                            @php
+                                $modalTodayWib = $todayStr ?? \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
+                                $modalNowWibHm = $currentWibTime ?? \Carbon\Carbon::now('Asia/Jakarta')->format('H:i');
+                                $modalTimeOptions = [];
+                                for ($mh = 8; $mh <= 22; $mh++) {
+                                    $modalTimeOptions[] = sprintf('%02d:00', $mh);
+                                    $modalTimeOptions[] = sprintf('%02d:30', $mh);
+                                }
+                            @endphp
                             <div class="col-md-6">
                                 <label for="edit_reservation_date" class="form-label small fw-bold text-dark mb-1">
                                     <i class="bi bi-calendar3 text-success me-1"></i> Tanggal Main <span class="text-danger">*</span>
                                 </label>
-                                <input type="date" name="reservation_date" id="edit_reservation_date" class="form-control fw-semibold" required>
+                                <input type="date" name="reservation_date" id="edit_reservation_date" class="form-control fw-semibold" min="{{ $modalTodayWib }}" required onchange="updateRescheduleTimeOptions()">
                             </div>
 
                             <!-- Jam Mulai & Durasi -->
@@ -1080,7 +1114,17 @@
                                 <label for="edit_start_time" class="form-label small fw-bold text-dark mb-1">
                                     <i class="bi bi-clock text-success me-1"></i> Jam Mulai Main <span class="text-danger">*</span>
                                 </label>
-                                <input type="time" name="start_time" id="edit_start_time" class="form-control fw-semibold" step="60" min="08:00" max="22:30" required oninput="calculateRescheduleTotal()" onchange="calculateRescheduleTotal()">
+                                <select name="start_time" id="edit_start_time" class="form-select fw-semibold" required onchange="calculateRescheduleTotal()">
+                                    @foreach($modalTimeOptions as $optTime)
+                                        @php $isPastOpt = ($optTime <= $modalNowWibHm); @endphp
+                                        <option value="{{ $optTime }}"
+                                                data-base-time="{{ $optTime }}"
+                                                {{ $isPastOpt ? 'disabled' : '' }}
+                                                style="{{ $isPastOpt ? 'color: #94a3b8; background-color: #f1f5f9;' : '' }}">
+                                            {{ $optTime }} WIB{{ $isPastOpt ? ' (Jam Lewat)' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
                             </div>
 
                             <div class="col-md-6">
@@ -1778,6 +1822,83 @@ function showSlotDetail(code, customer, phone, field, dateStr, timeStr, status, 
     detailModal.show();
 }
 
+const RESCHEDULE_SERVER_TODAY_WIB = @json($todayStr ?? \Carbon\Carbon::now('Asia/Jakarta')->toDateString());
+const RESCHEDULE_SERVER_NOW_HM = @json($currentWibTime ?? \Carbon\Carbon::now('Asia/Jakarta')->format('H:i'));
+const RESCHEDULE_CLIENT_LOAD_MS = Date.now();
+
+function getCurrentWibDateAndTime() {
+    const [y, m, d] = RESCHEDULE_SERVER_TODAY_WIB.split('-').map(Number);
+    const [hh, mm] = RESCHEDULE_SERVER_NOW_HM.split(':').map(Number);
+    const serverBaseUtcMs = Date.UTC(y, m - 1, d, hh, mm, 0);
+    const elapsedMs = Math.max(0, Date.now() - RESCHEDULE_CLIENT_LOAD_MS);
+    const nowShifted = new Date(serverBaseUtcMs + elapsedMs);
+    const curY = nowShifted.getUTCFullYear();
+    const curM = String(nowShifted.getUTCMonth() + 1).padStart(2, '0');
+    const curD = String(nowShifted.getUTCDate()).padStart(2, '0');
+    const curH = String(nowShifted.getUTCHours()).padStart(2, '0');
+    const curMin = String(nowShifted.getUTCMinutes()).padStart(2, '0');
+    return {
+        todayStr: `${curY}-${curM}-${curD}`,
+        timeHm: `${curH}:${curMin}`
+    };
+}
+
+function updateRescheduleTimeOptions(preferredTime = null) {
+    const dateInput = document.getElementById('edit_reservation_date');
+    const startSelect = document.getElementById('edit_start_time');
+    if (!dateInput || !startSelect) return;
+
+    const { todayStr, timeHm } = getCurrentWibDateAndTime();
+    dateInput.min = todayStr;
+    if (!dateInput.value || dateInput.value < todayStr) {
+        dateInput.value = todayStr;
+    }
+
+    startSelect.querySelectorAll('option[data-custom-time="1"]').forEach(opt => opt.remove());
+
+    if (preferredTime) {
+        const exists = Array.from(startSelect.options).some(opt => opt.value === preferredTime);
+        if (!exists) {
+            const customOpt = document.createElement('option');
+            customOpt.value = preferredTime;
+            customOpt.setAttribute('data-base-time', preferredTime);
+            customOpt.setAttribute('data-custom-time', '1');
+            customOpt.textContent = preferredTime + ' WIB';
+            const insertBeforeOpt = Array.from(startSelect.options).find(opt => opt.value > preferredTime);
+            startSelect.insertBefore(customOpt, insertBeforeOpt || null);
+        }
+    }
+
+    const selectedDate = dateInput.value;
+    const isTodaySelected = (selectedDate === todayStr);
+    const isPastDateSelected = (selectedDate < todayStr);
+
+    Array.from(startSelect.options).forEach(opt => {
+        const baseTime = opt.getAttribute('data-base-time') || opt.value;
+        const isPast = isPastDateSelected || (isTodaySelected && baseTime <= timeHm);
+        opt.disabled = isPast;
+        opt.style.color = isPast ? '#94a3b8' : '';
+        opt.style.backgroundColor = isPast ? '#f1f5f9' : '';
+        opt.textContent = isPast ? `${baseTime} WIB (Jam Lewat)` : `${baseTime} WIB`;
+    });
+
+    if (preferredTime) {
+        const targetOpt = Array.from(startSelect.options).find(opt => opt.value === preferredTime);
+        if (targetOpt && !targetOpt.disabled) {
+            startSelect.value = preferredTime;
+        }
+    }
+
+    if (startSelect.selectedIndex === -1 || startSelect.options[startSelect.selectedIndex]?.disabled) {
+        const firstEnabled = Array.from(startSelect.options).find(opt => !opt.disabled);
+        if (firstEnabled) {
+            startSelect.value = firstEnabled.value;
+        }
+    }
+
+    calculateRescheduleTotal();
+}
+
 // 4. Fungsi Tampilkan Modal Edit & Reschedule Pesanan
 function openRescheduleModal(btn) {
     if (window.bootstrap && bootstrap.Tooltip) {
@@ -1795,12 +1916,16 @@ function openRescheduleModal(btn) {
     const status = btn.getAttribute('data-status');
     const notes = btn.getAttribute('data-notes');
 
+    const { todayStr } = getCurrentWibDateAndTime();
+    const dateInput = document.getElementById('edit_reservation_date');
+
     document.getElementById('rescheduleModalCode').textContent = code;
     document.getElementById('rescheduleForm').action = '/admin/reservations/' + id + '/reschedule';
     document.getElementById('edit_customer_name').value = name || '';
     document.getElementById('edit_customer_phone').value = phone || '';
     document.getElementById('edit_field_id').value = fieldId;
-    document.getElementById('edit_reservation_date').value = date;
+    dateInput.min = todayStr;
+    dateInput.value = (date && date >= todayStr) ? date : todayStr;
     
     // Normalisasi jam mulai ke format HH:MM
     let startTime = '08:00';
@@ -1810,12 +1935,11 @@ function openRescheduleModal(btn) {
         const m = parseInt(parts[1] || '0', 10);
         startTime = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
     }
-    document.getElementById('edit_start_time').value = startTime;
     document.getElementById('edit_duration_hours').value = duration || '1';
     document.getElementById('edit_status').value = status || 'confirmed';
     document.getElementById('edit_notes').value = notes || '';
 
-    calculateRescheduleTotal();
+    updateRescheduleTimeOptions(startTime);
 
     var rescheduleModalEl = document.getElementById('rescheduleModal');
     var modalInstance = bootstrap.Modal.getInstance(rescheduleModalEl) || new bootstrap.Modal(rescheduleModalEl);

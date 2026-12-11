@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreReservationRequest;
+use App\Http\Requests\UploadPaymentProofRequest;
 use App\Models\ActivityLog;
 use App\Models\Field;
 use App\Models\Reservation;
@@ -334,7 +335,7 @@ class ReservationController extends Controller
         Reservation::expireStalePending();
 
         $duration = round($totalMinutes / 60, 2);
-        $paymentMethod = $validated['payment_method'] ?? 'transfer';
+        $paymentMethod = ! empty($validated['payment_method']) ? $validated['payment_method'] : 'whatsapp';
 
         $result = DB::transaction(function () use (
             $field,
@@ -380,7 +381,7 @@ class ReservationController extends Controller
                 'duration_hours' => $duration,
                 'total_price' => $totalPrice,
                 'status' => 'pending',
-                'payment_method' => null,
+                'payment_method' => $paymentMethod,
                 'payment_proof' => null,
                 'wa_confirmed_at' => null,
                 'booking_code' => $bookingCode,
@@ -504,6 +505,10 @@ class ReservationController extends Controller
      */
     public function updateStatus(Request $request, Reservation $reservation)
     {
+        if ($reservation->isPastSchedule()) {
+            return back()->with('error', 'Jadwal reservasi ini sudah terlewat dan tidak dapat diubah atau dibatalkan.');
+        }
+
         $validated = $request->validate([
             'status' => ['required', 'in:pending,confirmed,completed,cancelled'],
             'cancellation_reason' => ['nullable', 'string', 'max:500'],
@@ -578,6 +583,10 @@ class ReservationController extends Controller
     {
         if (! $this->canAccessReservation($request, $reservation)) {
             abort(403, 'Akses tidak diizinkan untuk membatalkan pesanan ini.');
+        }
+
+        if ($reservation->isPastSchedule()) {
+            return back()->with('error', 'Jadwal reservasi ini sudah terlewat dan tidak dapat diubah atau dibatalkan.');
         }
 
         $user = Auth::user();
@@ -674,31 +683,9 @@ class ReservationController extends Controller
     /**
      * Upload payment proof for a reservation (Langkah 3)
      */
-    public function uploadProof(Request $request, Reservation $reservation)
+    public function uploadProof(UploadPaymentProofRequest $request, Reservation $reservation)
     {
-        if (! $this->canAccessReservation($request, $reservation)) {
-            abort(403, 'Akses tidak diizinkan untuk mengunggah bukti pembayaran pesanan ini.');
-        }
-
-        $request->validate([
-            'payment_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
-        ]);
-
-        $file = $request->file('payment_proof');
-        $extension = strtolower($file->getClientOriginalExtension());
-        $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
-
-        if (! in_array($extension, $allowedExtensions)) {
-            return back()->withErrors(['payment_proof' => 'Format file tidak diizinkan. Gunakan JPG, PNG, WEBP, atau PDF.']);
-        }
-
-        $filename = 'proof_' . $reservation->id . '_' . time() . '_' . Str::random(10) . '.' . $extension;
-        $targetDir = public_path('uploads/payment_proofs');
-        if (! file_exists($targetDir)) {
-            mkdir($targetDir, 0755, true);
-        }
-        $file->move($targetDir, $filename);
-        $relativePath = 'uploads/payment_proofs/' . $filename;
+        $relativePath = $request->storeValidatedProof('proof_' . $reservation->id);
 
         $transaction = $reservation->transaction;
         if (! $transaction) {
@@ -802,26 +789,8 @@ class ReservationController extends Controller
     private function canAccessReservation(Request $request, Reservation $reservation): bool
     {
         $user = Auth::user();
-        if ($user instanceof \App\Models\User && ($user->isAdmin() || $user->id === $reservation->user_id)) {
-            return true;
-        }
 
-        $bookingCode = trim((string) $reservation->booking_code);
-        if ($bookingCode === '') {
-            return false;
-        }
-
-        $codeParam = trim((string) $request->input('code', $request->query('code', '')));
-        if ($codeParam !== '' && hash_equals(strtoupper($bookingCode), strtoupper($codeParam))) {
-            return true;
-        }
-
-        $sessionCode = trim((string) session('last_booking_code', ''));
-        if ($sessionCode !== '' && hash_equals(strtoupper($bookingCode), strtoupper($sessionCode))) {
-            return true;
-        }
-
-        return false;
+        return $reservation->allowsActor($request, $user instanceof \App\Models\User ? $user : null);
     }
 
     /**

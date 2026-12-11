@@ -3,9 +3,12 @@
 @section('title', 'Detail Pengguna')
 
 @section('content')
-<div class="container">
+<div class="container py-3">
     <div class="row justify-content-center">
         <div class="col-md-8">
+            <div class="back-btn-wrap mb-4">
+                <x-back-button :href="route('admin.users.index')" label="Kembali ke Daftar Pengguna" />
+            </div>
             <div class="card">
                 <div class="card-header">
                     <i class="bi bi-person"></i> Detail Pengguna
@@ -77,11 +80,6 @@
                         </div>
                     @endif
 
-                    <div class="d-grid gap-2 mt-4">
-                        <a href="{{ route('admin.users.index') }}" class="btn btn-secondary">
-                            <i class="bi bi-arrow-left"></i> Kembali
-                        </a>
-                    </div>
                 </div>
             </div>
         </div>

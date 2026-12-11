@@ -8,8 +8,12 @@
         <div class="col-lg-8 col-xl-7">
 
             <!-- Navigasi Atas Sederhana -->
-            <div class="mb-3 d-flex justify-content-start">
-                <x-back-pill :href="url('/beranda')" label="Kembali ke Jadwal & Booking" />
+            <div class="back-btn-wrap mb-4">
+                @if(auth()->check() && auth()->user()->isAdmin())
+                    <x-back-button :href="route('admin.reservations.index')" label="Kembali ke Daftar Reservasi" />
+                @else
+                    <x-back-button :href="url('/beranda')" label="Kembali ke Jadwal & Booking" />
+                @endif
             </div>
 
             @php
@@ -143,7 +147,7 @@
                     <!-- Kotak Total Tagihan -->
                     <div class="p-3 rounded border mb-0 d-flex justify-content-between align-items-center" style="background-color: #F0FDF4; border-color: #BBF7D0 !important;">
                         <div>
-                            <span class="text-muted small d-block">Tarif: Rp {{ number_format($reservation->field->price_per_hour, 0, ',', '.') }} × {{ $reservation->duration_hours }} Jam</span>
+                            <span class="text-muted small d-block">Tarif: Rp {{ number_format($reservation->field->price_per_hour, 0, ',', '.') }} × {{ $reservation->formatted_duration }} Jam</span>
                             <strong class="text-dark fs-6">{{ $isPaid ? 'Total Dibayarkan (Lunas):' : 'Total Tagihan:' }}</strong>
                         </div>
                         <span class="fs-4 fw-bold text-success">{{ $totalFormatted }}</span>

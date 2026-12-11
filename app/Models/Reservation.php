@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Http\Request;
 
 class Reservation extends Model
 {
@@ -55,6 +56,33 @@ class Reservation extends Model
         'wa_confirmed_at' => 'datetime',
         'cancelled_at' => 'datetime',
     ];
+
+    /**
+     * Determine whether an actor (admin, owner, or guest with matching booking code/session) can access or mutate this reservation.
+     */
+    public function allowsActor(Request $request, ?User $user = null): bool
+    {
+        if ($user && ($user->isAdmin() || $user->id === $this->user_id)) {
+            return true;
+        }
+
+        $bookingCode = trim((string) $this->booking_code);
+        if ($bookingCode === '') {
+            return false;
+        }
+
+        $codeParam = trim((string) $request->input('code', $request->query('code', '')));
+        if ($codeParam !== '' && hash_equals(strtoupper($bookingCode), strtoupper($codeParam))) {
+            return true;
+        }
+
+        $sessionCode = trim((string) session('last_booking_code', ''));
+        if ($sessionCode !== '' && hash_equals(strtoupper($bookingCode), strtoupper($sessionCode))) {
+            return true;
+        }
+
+        return false;
+    }
 
     /**
      * Get the user that made the reservation
@@ -152,6 +180,39 @@ class Reservation extends Model
 
         $duration = $this->duration_hours ?? $this->calculateDuration();
         return $duration * ($this->field?->price_per_hour ?? 0);
+    }
+
+    /**
+     * Determine whether the reservation's scheduled start or end time has already passed in Asia/Jakarta.
+     */
+    public function isPastSchedule(): bool
+    {
+        if (! $this->reservation_date || ! $this->start_time) {
+            return false;
+        }
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $dateStr = Carbon::parse($this->reservation_date, 'Asia/Jakarta')->toDateString();
+        $startStr = is_object($this->start_time) ? $this->start_time->format('H:i:s') : (string) $this->start_time;
+        $endStr = $this->end_time
+            ? (is_object($this->end_time) ? $this->end_time->format('H:i:s') : (string) $this->end_time)
+            : $startStr;
+
+        $startCarbon = Carbon::parse($dateStr . ' ' . substr($startStr, 0, 8), 'Asia/Jakarta');
+        $endCarbon = Carbon::parse($dateStr . ' ' . substr($endStr, 0, 8), 'Asia/Jakarta');
+        if ($endCarbon->lt($startCarbon)) {
+            $endCarbon->addDay();
+        }
+
+        return $startCarbon->lte($nowWib) || $endCarbon->lte($nowWib);
+    }
+
+    /**
+     * Determine whether the reservation schedule can still be rescheduled or cancelled.
+     */
+    public function canBeRescheduled(): bool
+    {
+        return ! $this->isPastSchedule();
     }
 
     /**

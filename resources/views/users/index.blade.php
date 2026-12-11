@@ -5,6 +5,9 @@
 @section('content')
 <div class="container-fluid">
     <div class="modern-shell">
+        <div class="back-btn-wrap mb-4">
+            <x-back-button :href="route('admin.dashboard')" label="Kembali ke Dashboard" />
+        </div>
         <div class="row align-items-center justify-content-between mb-4">
             <div class="col-lg-8">
                 <div class="hero-badge">Manajemen Pengguna</div>

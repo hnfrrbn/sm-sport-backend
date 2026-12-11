@@ -5,6 +5,9 @@
     <div class="modern-shell">
         <div class="row justify-content-center">
             <div class="col-lg-7">
+                <div class="back-btn-wrap mb-4">
+                    <x-back-button :href="route('transactions.show', $transaction->id)" label="Kembali ke Detail" />
+                </div>
                 <div class="glass-card text-center">
                     <div class="hero-badge d-inline-flex mb-3">Virtual Account</div>
                     <h2 class="fw-bolder mb-3">Pilih Bank Virtual Account</h2>
@@ -44,10 +47,6 @@
                     </div>
 
                     <div id="va-instruction" class="mt-4"></div>
-
-                    <a href="{{ route('transactions.show', $transaction->id) }}" class="btn btn-outline-secondary btn-lg w-100 mt-3">
-                        <i class="bi bi-arrow-left"></i> Kembali
-                    </a>
                 </div>
             </div>
         </div>

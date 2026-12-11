@@ -4,6 +4,10 @@
 
 @section('content')
 <div class="container py-3">
+    <div class="back-btn-wrap mb-4">
+        <x-back-button :href="route('admin.dashboard')" label="Kembali ke Dashboard" />
+    </div>
+
     <!-- Header Halaman -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4 pb-2 border-bottom">
         <div>
@@ -15,9 +19,6 @@
         <div class="d-flex gap-2">
             <a href="{{ route('admin.manual_booking') }}" class="btn btn-primary btn-sm px-3 py-2 fw-semibold shadow-sm">
                 <i class="bi bi-plus-circle me-1"></i> + Input Booking Manual
-            </a>
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm px-3 py-2">
-                <i class="bi bi-arrow-left me-1"></i> Dashboard
             </a>
         </div>
     </div>
@@ -166,8 +167,9 @@
                                 @endif
                             </td>
                             <td class="text-end">
+                                @php $isPastSchedule = $reservation->isPastSchedule(); @endphp
                                 <div class="d-inline-flex gap-1 align-items-center">
-                                    @if($reservation->status === 'pending')
+                                    @if(!$isPastSchedule && $reservation->status === 'pending')
                                         <form action="{{ route('admin.reservations.status', $reservation->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Konfirmasi LUNAS pesanan {{ $reservation->code }}?')">
                                             @csrf
                                             <input type="hidden" name="status" value="confirmed">
@@ -182,6 +184,8 @@
                                                 <i class="bi bi-x-lg"></i>
                                             </button>
                                         </form>
+                                    @elseif($isPastSchedule)
+                                        <span class="badge bg-light text-muted border fw-normal py-1 px-2" title="Jadwal sudah lewat">Jadwal sudah lewat</span>
                                     @endif
                                     <a href="{{ route('reservations.ticket', $reservation->id) }}?code={{ $reservation->code }}" class="btn btn-sm btn-outline-secondary py-0.5 px-2" target="_blank" title="Cetak Tiket/Struk">
                                         <i class="bi bi-printer"></i>
@@ -189,13 +193,15 @@
                                     <a href="{{ route('admin.reservations.show', $reservation->id) }}" class="btn btn-sm btn-outline-primary py-0.5 px-2" title="Detail">
                                         <i class="bi bi-eye"></i>
                                     </a>
-                                    <form action="{{ route('admin.reservations.destroy', $reservation->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus reservasi {{ $reservation->code }} secara permanen?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0.5 px-1.5" title="Hapus Permanen">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
-                                    </form>
+                                    @if(!$isPastSchedule)
+                                        <form action="{{ route('admin.reservations.destroy', $reservation->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus reservasi {{ $reservation->code }} secara permanen?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0.5 px-1.5" title="Hapus Permanen">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

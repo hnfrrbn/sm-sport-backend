@@ -530,4 +530,142 @@ class ReservationDoubleBookingTest extends TestCase
 
         $this->assertSame('pending', $reservation->fresh()->status);
     }
+
+    public function test_past_schedule_cannot_be_rescheduled_or_cancelled_and_active_booking_cannot_move_to_past_time(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 11, 15, 1, 0, 'Asia/Jakarta'));
+
+        try {
+            $admin = User::create([
+                'name' => 'Admin Venue',
+                'email' => 'admin-' . uniqid() . '@example.com',
+                'password' => bcrypt('password'),
+                'role' => 'admin',
+            ]);
+
+            $field = Field::create([
+                'name' => 'Futsal 1',
+                'type' => 'futsal',
+                'capacity' => 10,
+                'price_per_hour' => 150000,
+                'status' => 'available',
+                'description' => 'Interlock Vinyl',
+            ]);
+
+            $today = '2026-12-11';
+            $yesterday = '2026-12-10';
+
+            // 13:00 - 15:00 at 15:01 WIB is already past
+            $pastReservation = Reservation::create([
+                'user_id' => $admin->id,
+                'field_id' => $field->id,
+                'reservation_date' => $today,
+                'start_time' => '13:00:00',
+                'end_time' => '15:00:00',
+                'duration_hours' => 2,
+                'total_price' => 300000,
+                'status' => 'confirmed',
+                'booking_code' => 'RSV-PAST-1315',
+                'customer_name' => 'Pemesan Lewat',
+                'customer_phone' => '081211112222',
+            ]);
+
+            // 17:00 - 19:00 at 15:01 WIB is still upcoming
+            $activeReservation = Reservation::create([
+                'user_id' => $admin->id,
+                'field_id' => $field->id,
+                'reservation_date' => $today,
+                'start_time' => '17:00:00',
+                'end_time' => '19:00:00',
+                'duration_hours' => 2,
+                'total_price' => 300000,
+                'status' => 'confirmed',
+                'booking_code' => 'RSV-ACTIVE-1719',
+                'customer_name' => 'Pemesan Aktif',
+                'customer_phone' => '081233334444',
+            ]);
+
+            $this->assertTrue($pastReservation->isPastSchedule());
+            $this->assertFalse($pastReservation->canBeRescheduled());
+            $this->assertFalse($activeReservation->isPastSchedule());
+            $this->assertTrue($activeReservation->canBeRescheduled());
+
+            $this->actingAs($admin);
+
+            // Dashboard hides Edit/Batal for past reservation and disables past start_time options in reschedule modal
+            $dashboard = $this->get(route('admin.dashboard', ['schedule_date' => $today]));
+            $dashboard->assertOk();
+            $dashboard->assertSee('Jadwal sudah lewat');
+            $dashboard->assertSee('min="2026-12-11"', false);
+            $dashboard->assertSee('15:00 WIB (Jam Lewat)');
+            $dashboard->assertDontSee('data-code="RSV-PAST-1315"', false);
+            $dashboard->assertSee('data-code="RSV-ACTIVE-1719"', false);
+
+            // Past reservation (13:00 - 15:00 at 15:01) cannot be rescheduled
+            $reschedulePast = $this->put('/admin/reservations/' . $pastReservation->id . '/reschedule', [
+                'customer_name' => 'Pemesan Lewat',
+                'customer_phone' => '081211112222',
+                'field_id' => $field->id,
+                'reservation_date' => $today,
+                'start_time' => '19:00',
+                'duration_hours' => 2,
+                'status' => 'confirmed',
+            ]);
+            $reschedulePast->assertSessionHas('error', 'Jadwal reservasi ini sudah terlewat dan tidak dapat diubah atau dibatalkan.');
+            $this->assertSame('13:00:00', $pastReservation->fresh()->start_time->format('H:i:s'));
+
+            // Past reservation cannot be cancelled or updated via status/cancel endpoints
+            $statusPast = $this->post('/admin/reservations/' . $pastReservation->id . '/status', [
+                'status' => 'cancelled',
+            ]);
+            $statusPast->assertSessionHas('error', 'Jadwal reservasi ini sudah terlewat dan tidak dapat diubah atau dibatalkan.');
+            $this->assertSame('confirmed', $pastReservation->fresh()->status);
+
+            $cancelPast = $this->post('/reservations/' . $pastReservation->id . '/cancel');
+            $cancelPast->assertSessionHas('error', 'Jadwal reservasi ini sudah terlewat dan tidak dapat diubah atau dibatalkan.');
+            $this->assertSame('confirmed', $pastReservation->fresh()->status);
+
+            // Active reservation cannot be moved to a past hour today (14:00 when now is 15:01)
+            $moveToPastHour = $this->put('/admin/reservations/' . $activeReservation->id . '/reschedule', [
+                'customer_name' => 'Pemesan Aktif',
+                'customer_phone' => '081233334444',
+                'field_id' => $field->id,
+                'reservation_date' => $today,
+                'start_time' => '14:00',
+                'duration_hours' => 1,
+                'status' => 'confirmed',
+            ]);
+            $moveToPastHour->assertSessionHas('error', 'Tidak dapat memindahkan jadwal ke tanggal atau jam yang sudah terlewat.');
+            $this->assertSame('17:00:00', $activeReservation->fresh()->start_time->format('H:i:s'));
+
+            // Active reservation cannot be moved to a past date (yesterday)
+            $moveToYesterday = $this->put('/admin/reservations/' . $activeReservation->id . '/reschedule', [
+                'customer_name' => 'Pemesan Aktif',
+                'customer_phone' => '081233334444',
+                'field_id' => $field->id,
+                'reservation_date' => $yesterday,
+                'start_time' => '18:00',
+                'duration_hours' => 1,
+                'status' => 'confirmed',
+            ]);
+            $moveToYesterday->assertSessionHasErrors('reservation_date');
+            $this->assertSame($today, $activeReservation->fresh()->reservation_date->toDateString());
+
+            // Active reservation CAN be moved to a valid future slot today (19:00)
+            $moveToFuture = $this->put('/admin/reservations/' . $activeReservation->id . '/reschedule', [
+                'customer_name' => 'Pemesan Aktif',
+                'customer_phone' => '081233334444',
+                'field_id' => $field->id,
+                'reservation_date' => $today,
+                'start_time' => '19:00',
+                'duration_hours' => 2,
+                'status' => 'confirmed',
+            ]);
+            $moveToFuture->assertSessionHasNoErrors();
+            $moveToFuture->assertSessionHas('success');
+            $this->assertSame('19:00:00', $activeReservation->fresh()->start_time->format('H:i:s'));
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

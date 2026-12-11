@@ -7,8 +7,8 @@
 
     <!-- Header & Tombol Kembali -->
     <div class="mb-4">
-        <div class="mb-3">
-            <x-back-pill :href="url('/beranda')" label="Kembali ke Jadwal & Booking" />
+        <div class="back-btn-wrap mb-4">
+            <x-back-button :href="url('/beranda')" label="Kembali ke Daftar Lapangan" />
         </div>
         <h1 class="h4 fw-bold text-dark mb-1">Booking Lapangan</h1>
         <p class="text-muted small mb-0">Pilih lapangan, tanggal, dan jam main.</p>
@@ -60,6 +60,7 @@
                                     @php
                                         $isActiveField = (string)$selectedFieldId === (string)$f->id;
                                         $isFutsal = strtolower($f->type) === 'futsal';
+                                        $isMaintenance = $f->status !== 'available';
                                     @endphp
                                     <button type="button"
                                             class="field-card-btn {{ $isActiveField ? 'active' : '' }}"
@@ -68,11 +69,16 @@
                                             data-type="{{ ucfirst($f->type) }}"
                                             data-price="{{ $f->price_per_hour }}">
                                         <div style="min-width: 0; flex: 1;">
-                                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                                            <div style="display: flex; align-items-center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
                                                 <span style="font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.2;">{{ $f->name }}</span>
                                                 <span style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 8px; border-radius: 9999px; {{ $isFutsal ? 'background-color: #dcfce7; color: #166534;' : 'background-color: #dbeafe; color: #1e40af;' }}">
                                                     {{ strtoupper($f->type) }}
                                                 </span>
+                                                @if($isMaintenance)
+                                                    <span style="font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background-color: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;">
+                                                        Maintenance
+                                                    </span>
+                                                @endif
                                             </div>
                                             <div style="font-size: 13.5px; font-weight: 700; color: #059669;">
                                                 Rp {{ number_format($f->price_per_hour, 0, ',', '.') }} / jam
@@ -224,6 +230,9 @@
                                            value="{{ old('customer_name') }}" 
                                            autocomplete="new-password"
                                            required>
+                                    @error('customer_name')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
                                 </div>
 
                                 <div class="col-md-6">
@@ -238,6 +247,11 @@
                                            value="{{ old('customer_phone') }}" 
                                            autocomplete="new-password"
                                            required>
+                                    @error('customer_phone')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @else
+                                        <div class="form-text" style="font-size: 0.72rem;">Gunakan nomor WhatsApp aktif Indonesia (diawali 08).</div>
+                                    @enderror
                                 </div>
 
                                 <div class="col-12">
@@ -279,17 +293,22 @@
                             </div>
                         @endif
 
-                        <!-- Informasi Alur Pembayaran WhatsApp -->
+                        <!-- Informasi Alur Pembayaran WhatsApp Admin -->
                         <div class="mt-4 pt-3 border-top">
                             <input type="hidden" name="payment_method" value="whatsapp">
-                            <div class="p-3 rounded border bg-light d-flex align-items-center gap-3">
+                            <div class="p-3 rounded-3 border bg-light d-flex align-items-start gap-3">
                                 <div class="rounded-circle bg-success text-white p-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
                                     <i class="bi bi-whatsapp fs-5"></i>
                                 </div>
-                                <div>
-                                    <strong class="text-dark small d-block">Pembayaran Langsung via WhatsApp Admin</strong>
-                                    <span class="text-muted" style="font-size: 0.75rem;">
-                                        Setelah formulir ini dikirim, Anda langsung mendapatkan Kode Booking resmi dan diarahkan ke WhatsApp Admin (0813-8466-5386) untuk info rekening / QRIS dan konfirmasi jadwal.
+                                <div class="flex-grow-1">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                        <strong class="text-dark small">Konfirmasi &amp; Pembayaran via WhatsApp Admin ({{ $venueSettings['admin_whatsapp_display'] ?? '0813-8466-5386' }})</strong>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold" style="font-size: 0.72rem;">
+                                            <i class="bi bi-clock-history me-1"></i> Tahan Slot 10 Menit
+                                        </span>
+                                    </div>
+                                    <span class="text-muted d-block" style="font-size: 0.76rem; line-height: 1.5;">
+                                        Setelah formulir dikirim, Kode Booking resmi langsung terbit dan pesanan ditahan selama <strong>10 menit</strong> untuk konfirmasi pembayaran ke WhatsApp Admin ({{ $venueSettings['admin_whatsapp_display'] ?? '0813-8466-5386' }}).
                                     </span>
                                 </div>
                             </div>
@@ -905,9 +924,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 disabledAttr = 'disabled';
             }
 
+            const priceNum = typeof slot.price !== 'undefined' ? Number(slot.price) : 0;
+            const priceShort = priceNum > 0
+                ? (priceNum % 1000 === 0 ? `Rp ${priceNum / 1000}rb` : formatRp(priceNum))
+                : '';
+
             const customerLine = hasCustomer
                 ? `<span class="truncate max-w-full text-[11px] font-medium" style="max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; opacity: 0.92;">• ${escapeHtml(slot.customer_name)}</span>`
-                : '';
+                : ((slot.status === 'available' && priceShort)
+                    ? `<span style="font-size: 10.5px; font-weight: 600; opacity: 0.85;">${priceShort}</span>`
+                    : '');
 
             const tooltipAttrs = hasCustomer
                 ? `aria-disabled="true" data-customer-name="${escapeHtml(slot.customer_name)}" data-status-upper="${statusUpper}" data-booking-start="${escapeHtml(slot.booking_start || slot.start)}" data-booking-end="${escapeHtml(slot.booking_end || slot.end)}"`
@@ -1000,15 +1026,20 @@ document.addEventListener('DOMContentLoaded', function () {
         const durHours = selectedHours.length;
 
         let total = 0;
+        const rates = [];
         selectedHours.forEach(h => {
             const slotObj = hourlySlots.find(s => parseInt(s.start.split(':')[0], 10) === h);
             const rate = (slotObj && typeof slotObj.price !== 'undefined') ? Number(slotObj.price) : basePrice;
             total += rate;
+            rates.push(rate);
         });
 
+        const uniqueRates = [...new Set(rates)];
         summaryHours.textContent = `${sStr} - ${eStr} WIB`;
         summaryDurationText.textContent = `${durHours} Jam`;
-        summaryCalculationText.textContent = `${durHours} Jam × ${formatRp(Math.round(total / durHours))}`;
+        summaryCalculationText.textContent = uniqueRates.length === 1
+            ? `${durHours} Jam × ${formatRp(uniqueRates[0])}`
+            : `${durHours} Jam (Tarif Variatif)`;
         summaryTotalPrice.textContent = formatRp(total);
 
         hiddenStartTime.value = sStr;
@@ -1016,6 +1047,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
         btnSubmitBooking.disabled = false;
         btnSubmitBooking.innerHTML = 'Lanjut ke Konfirmasi Booking';
+    }
+
+    if (bookingForm) {
+        bookingForm.addEventListener('submit', function () {
+            if (btnSubmitBooking && !btnSubmitBooking.disabled) {
+                btnSubmitBooking.disabled = true;
+                btnSubmitBooking.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memproses Booking...';
+            }
+        });
     }
 
     // Initial load

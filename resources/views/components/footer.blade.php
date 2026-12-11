@@ -1,7 +1,7 @@
 @props(['venueSettings' => []])
 
 <!-- FOOTER BERSIH HALAMAN PUBLIK -->
-<footer class="site-footer pb-20">
+<footer class="site-footer">
     <div class="container">
         <div class="row g-3 align-items-center justify-content-between">
             <div class="col-md-6 text-center text-md-start">
@@ -34,11 +34,23 @@
                 </div>
             </div>
         </div>
-        <div class="pt-3 mt-3 border-top d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-muted">
-            <div>
+        <div class="pt-3 mt-3 border-top d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3 small text-muted">
+            <div class="text-center text-sm-start">
                 &copy; {{ date('Y') }} <strong>{{ $venueSettings['venue_name'] ?? 'SM Sport Center' }}</strong>. Sistem Booking Lapangan Olahraga.
             </div>
-            <div>
+            <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-sm-end gap-3">
+                @if(!request()->routeIs('login') && (!auth()->check() || !auth()->user()->isAdmin()))
+                    <a href="https://wa.me/{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}?text=Halo%20Admin%20SM%20Sport%20Center%20Pasar%20Minggu%2C%20saya%20ingin%20bertanya%20seputar%20jadwal%20lapangan"
+                       class="btn btn-success btn-sm rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-2 text-white shadow-sm"
+                       style="background-color: #059669; border-color: #059669;"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       aria-label="Chat WhatsApp Admin">
+                        <i class="bi bi-whatsapp"></i>
+                        <span>Chat Admin</span>
+                    </a>
+                @endif
+
                 @auth
                     @if(auth()->user()->isAdmin())
                         <a href="{{ route('admin.dashboard') }}" class="text-secondary text-decoration-none">

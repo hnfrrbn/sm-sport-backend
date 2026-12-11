@@ -275,4 +275,100 @@ class BerandaAndExpiryTest extends TestCase
         $this->assertSame('Ar**', $intervals->firstWhere('start', '18:00')['customer_name']);
         $this->assertSame('Bu** Sa*****', $intervals->firstWhere('start', '20:00')['customer_name']);
     }
+
+    public function test_chat_admin_is_static_in_footer_hidden_on_login_and_checkout_flow_complete(): void
+    {
+        $field = Field::create([
+            'name' => 'Futsal 1',
+            'type' => 'futsal',
+            'capacity' => 10,
+            'price_per_hour' => 150000,
+            'status' => 'available',
+            'description' => 'Interlock Vinyl',
+        ]);
+
+        // 1. Beranda has static Chat Admin inside footer without floating classes and capsule rounded-full back button
+        $beranda = $this->get('/beranda');
+        $beranda->assertOk();
+        $beranda->assertSee('Chat Admin');
+        $beranda->assertSee('Bantuan WhatsApp Admin');
+        $beranda->assertSee('Portal Admin');
+        $beranda->assertSee('back-btn-std', false);
+        $beranda->assertSee('rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-none', false);
+        $beranda->assertSee('Kembali ke Tentang Kami');
+        $beranda->assertDontSee('floating-whatsapp', false);
+        $beranda->assertDontSee('fixed bottom-5 right-5 z-50', false);
+        $beranda->assertDontSee('&larr;', false);
+
+        // 2. Login page hides Chat Admin, uses clean top-of-card Kueku-style back link without bottom card footer
+        $login = $this->get('/login');
+        $login->assertOk();
+        $login->assertDontSee('Chat Admin');
+        $login->assertDontSee('class="group back-btn-std', false);
+        $login->assertDontSee('Kembali ke Beranda');
+        $login->assertDontSee('Bukan admin?');
+        $login->assertDontSee('login-card-footer', false);
+        $login->assertSee('login-back-link', false);
+        $login->assertSee('text-sm font-medium text-emerald-700 hover:text-emerald-800', false);
+        $login->assertSee('Kembali ke Pemesanan Lapangan');
+        $login->assertSee('py-12 my-10', false);
+        $login->assertSee('p-8 sm:p-10', false);
+        $login->assertSee('space-y-5', false);
+        $login->assertSee('mb-6', false);
+        $login->assertSee('mt-6', false);
+
+        // 2b. Check order page also uses aligned capsule back button
+        $check = $this->get(route('reservations.check'));
+        $check->assertOk();
+        $check->assertSee('back-btn-std', false);
+        $check->assertSee('Kembali ke Daftar Lapangan');
+
+        // 3. Checkout page (after clicking Pilih Jadwal) renders standardized back button, date, slot grid, inputs, and WhatsApp-only payment info
+        $checkout = $this->get(route('reservations.create', ['field_id' => $field->id]));
+        $checkout->assertOk();
+        $checkout->assertSee('back-btn-std', false);
+        $checkout->assertSee('Kembali ke Daftar Lapangan');
+        $checkout->assertSee('dateScrollContainer', false);
+        $checkout->assertSee('slotGridContainer', false);
+        $checkout->assertSee('name="customer_name"', false);
+        $checkout->assertSee('name="customer_phone"', false);
+        $checkout->assertSee('Konfirmasi &amp; Pembayaran via WhatsApp Admin (0813-8466-5386)', false);
+        $checkout->assertSee('Tahan Slot 10 Menit', false);
+        $checkout->assertDontSee('Informasi Rekening &amp; QRIS Tujuan Pembayaran', false);
+        $checkout->assertDontSee('QRIS All Payment', false);
+
+        // 4. Checkout submission without bank/QRIS input defaults to whatsapp -> show page -> confirm-wa flow works
+        $tomorrow = now('Asia/Jakarta')->addDay()->toDateString();
+        $store = $this->post('/reservations', [
+            'field_id' => $field->id,
+            'reservation_date' => $tomorrow,
+            'start_time' => '19:00',
+            'end_time' => '21:00',
+            'customer_name' => 'Citra Lestari',
+            'customer_phone' => '081234567899',
+        ]);
+
+        $reservation = Reservation::firstOrFail();
+        $this->assertStringStartsWith('RSV-', $reservation->booking_code);
+        $this->assertSame('whatsapp', $reservation->payment_method);
+        $this->assertSame('whatsapp', $reservation->transaction?->payment_method);
+        $store->assertRedirect(route('reservations.show', [
+            'reservation' => $reservation->id,
+            'code' => $reservation->booking_code,
+        ]));
+
+        $show = $this->get(route('reservations.show', [
+            'reservation' => $reservation->id,
+            'code' => $reservation->booking_code,
+        ]));
+        $show->assertOk();
+        $show->assertSee($reservation->booking_code);
+        $show->assertSee('id="paymentCountdown"', false);
+        $show->assertSee('id="btnConfirmWa"', false);
+        $show->assertDontSee('Informasi Rekening &amp; QRIS Tujuan Pembayaran', false);
+
+        $waConfirm = $this->postJson(route('reservations.confirm-wa', $reservation->booking_code));
+        $waConfirm->assertOk()->assertJsonPath('ok', true);
+        $this->assertNotNull($reservation->fresh()->wa_confirmed_at);
+    }
 }

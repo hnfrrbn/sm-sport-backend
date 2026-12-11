@@ -4,6 +4,14 @@
 
 @section('content')
 <div class="container py-3">
+    <div class="back-btn-wrap mb-4">
+        @if(auth()->check() && auth()->user()->isAdmin())
+            <x-back-button :href="route('admin.dashboard')" label="Kembali ke Dashboard" />
+        @else
+            <x-back-button :href="url('/beranda')" label="Kembali ke Beranda" />
+        @endif
+    </div>
+
     <!-- Header Halaman -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3 pb-2 border-bottom">
         <div>
@@ -12,9 +20,6 @@
         </div>
         <div class="d-flex flex-wrap gap-2">
             @if(auth()->check() && auth()->user()->isAdmin())
-                <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm px-3 shadow-sm">
-                    <i class="bi bi-arrow-left me-1"></i> Dashboard Admin
-                </a>
                 <a href="{{ route('admin.fields.create') }}" class="btn btn-primary btn-sm px-3 shadow-sm">
                     <i class="bi bi-plus-circle me-1"></i> Tambah Lapangan
                 </a>

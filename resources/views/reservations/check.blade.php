@@ -8,8 +8,8 @@
         <div class="col-lg-9 col-xl-8">
 
             <!-- Navigasi Kembali -->
-            <div class="d-flex justify-content-center mb-4 flex justify-center">
-                <x-back-pill :href="url('/beranda')" label="Kembali ke Jadwal & Booking" />
+            <div class="back-btn-wrap mb-4">
+                <x-back-button :href="url('/beranda')" label="Kembali ke Daftar Lapangan" />
             </div>
 
             <!-- Header Halaman -->

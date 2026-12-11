@@ -8,10 +8,8 @@
         <div class="col-lg-6 col-md-8">
 
             <!-- Action Bar (Hidden when printed) -->
-            <div class="d-flex justify-content-between align-items-center mb-3 d-print-none">
-                <a href="{{ route('reservations.show', $reservation->id) }}?code={{ $reservation->code }}" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-arrow-left me-1"></i> Kembali ke Rincian
-                </a>
+            <div class="d-flex justify-content-between align-items-center mb-4 back-btn-wrap d-print-none">
+                <x-back-button :href="route('reservations.show', ['reservation' => $reservation->id, 'code' => $reservation->code])" label="Kembali ke Rincian" />
                 <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">
                     <i class="bi bi-printer me-1"></i> Cetak Struk / Tiket
                 </button>
@@ -135,7 +133,7 @@
 @push('styles')
 <style>
 @media print {
-    .site-navbar, .site-footer, .floating-whatsapp, .d-print-none {
+    .site-navbar, .site-footer, .d-print-none {
         display: none !important;
     }
     body, main {

@@ -478,6 +478,7 @@ class AdminController extends Controller
             'scheduleDateIndoShort' => $scheduleDateIndoShort,
             'isScheduleToday' => $isScheduleToday,
             'todayStr' => $todayStr,
+            'currentWibTime' => $currentNow->format('H:i'),
             'tomorrowStr' => $tomorrowStr,
             'timeSlots' => $timeSlots,
             'exportReservations' => $exportReservations,
@@ -501,6 +502,10 @@ class AdminController extends Controller
         ]);
 
         $reservation = $transaction->reservation;
+
+        if ($reservation && $reservation->isPastSchedule()) {
+            return back()->with('error', 'Jadwal reservasi ini sudah terlewat dan tidak dapat diubah atau dibatalkan.');
+        }
 
         if ($validated['action'] === 'approve') {
             if ($reservation) {
@@ -797,11 +802,18 @@ class AdminController extends Controller
             abort(403, 'Hanya admin yang dapat mengubah jadwal reservasi');
         }
 
+        if ($reservation->isPastSchedule()) {
+            return back()->withInput()->with('error', 'Jadwal reservasi ini sudah terlewat dan tidak dapat diubah atau dibatalkan.');
+        }
+
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $todayWib = $nowWib->toDateString();
+
         $validated = $request->validate([
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_phone' => ['required', 'string', 'max:30'],
             'field_id' => ['required', 'exists:fields,id'],
-            'reservation_date' => ['required', 'date'],
+            'reservation_date' => ['required', 'date', 'after_or_equal:' . $todayWib],
             'start_time' => ['required', 'string', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'duration_hours' => ['required', 'numeric', 'min:0.5', 'max:12'],
             'status' => ['required', 'in:pending,confirmed,cancelled'],
@@ -811,6 +823,7 @@ class AdminController extends Controller
             'customer_phone.required' => 'Nomor WhatsApp wajib diisi.',
             'field_id.required' => 'Pilihan lapangan wajib ditentukan.',
             'reservation_date.required' => 'Tanggal bermain wajib diisi.',
+            'reservation_date.after_or_equal' => 'Tidak dapat memindahkan jadwal ke tanggal atau jam yang sudah terlewat.',
             'start_time.required' => 'Jam mulai main wajib dipilih.',
             'start_time.regex' => 'Format jam mulai main tidak valid (gunakan HH:MM).',
             'duration_hours.required' => 'Durasi bermain wajib ditentukan.',
@@ -820,6 +833,10 @@ class AdminController extends Controller
         // Parse waktu & hitung jam selesai (presisi menit, Asia/Jakarta)
         $reservationDateStr = Carbon::parse($validated['reservation_date'], 'Asia/Jakarta')->toDateString();
         $startCarbon = Carbon::parse($reservationDateStr . ' ' . $validated['start_time'], 'Asia/Jakarta');
+        if ($reservationDateStr < $todayWib || ($reservationDateStr === $todayWib && $startCarbon->lte($nowWib))) {
+            return back()->withInput()->with('error', 'Tidak dapat memindahkan jadwal ke tanggal atau jam yang sudah terlewat.');
+        }
+
         $startTimeStr = $startCarbon->format('H:i:s');
         $durationHours = (float) $validated['duration_hours'];
         $endCarbon = $startCarbon->copy()->addMinutes((int) round($durationHours * 60));

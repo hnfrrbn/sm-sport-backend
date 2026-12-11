@@ -288,47 +288,20 @@
             opacity: 0.75;
         }
 
-        /* Floating WhatsApp Button */
-        .floating-whatsapp {
-            position: fixed !important;
-            bottom: 20px !important;
-            right: 20px !important;
-            z-index: 9999 !important;
-            background: #059669;
-            color: #FFFFFF !important;
-            border-radius: 999px;
-            padding: 10px 18px;
-            font-weight: 600;
-            font-size: 0.875rem;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: 0 4px 16px rgba(5, 150, 105, 0.4);
-            text-decoration: none;
-            transition: all 0.2s ease;
-        }
-
-        .floating-whatsapp:hover {
-            background: #047857;
-            color: #FFFFFF !important;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(5, 150, 105, 0.5);
-        }
-
         /* Safe padding bottom for mobile & desktop */
         .pb-20 {
-            padding-bottom: 5rem !important;
+            padding-bottom: 3rem !important;
         }
 
         main {
-            padding-bottom: 6rem !important;
+            padding-bottom: 3rem !important;
             flex: 1 0 auto;
         }
 
         .site-footer {
             background: #FFFFFF;
             border-top: 1px solid var(--border-subtle);
-            padding: 2.5rem 0 6rem 0 !important;
+            padding: 2.25rem 0;
             color: var(--text-muted);
             font-size: 0.875rem;
         }
@@ -351,18 +324,8 @@
         }
 
         @media (max-width: 767.98px) {
-            .floating-whatsapp {
-                bottom: 16px !important;
-                right: 16px !important;
-                padding: 8px 13px !important;
-                font-size: 0.8rem !important;
-                z-index: 1050 !important;
-            }
             main {
-                padding-bottom: 6rem !important;
-            }
-            .site-footer {
-                padding-bottom: 6rem !important;
+                padding-bottom: 2.5rem !important;
             }
             .btn {
                 min-height: 42px;
@@ -372,60 +335,45 @@
             }
         }
 
-        /* Back Navigation Pill Button */
-        .back-pill-btn {
+        /* Standard Back Button Component (Capsule / rounded-full) */
+        .back-btn-wrap.mb-4 {
+            margin-bottom: 1rem !important;
+        }
+
+        .back-btn-std {
             display: inline-flex;
             align-items: center;
             gap: 0.5rem;
             border-radius: 9999px;
-            border: 1px solid rgba(226, 232, 240, 0.9);
-            background-color: rgba(255, 255, 255, 0.9);
-            padding: 0.375rem 0.875rem;
-            font-size: 0.75rem;
-            line-height: 1rem;
+            border: 1px solid #E2E8F0;
+            background-color: #FFFFFF;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            line-height: 1.25rem;
             font-weight: 500;
-            color: #475569;
-            box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
+            color: #334155;
+            box-shadow: none;
             text-decoration: none;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
         }
 
-        .back-pill-btn:hover {
+        .back-btn-std:hover {
             border-color: #6EE7B7;
-            background-color: rgba(236, 253, 245, 0.7);
+            background-color: rgba(236, 253, 245, 0.6);
             color: #047857;
-            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.1), 0 1px 2px -1px rgba(15, 23, 42, 0.1);
         }
 
-        .back-pill-btn:active {
-            transform: scale(0.95);
-        }
-
-        .back-pill-icon {
-            display: inline-flex;
+        .back-btn-icon {
             width: 1rem;
             height: 1rem;
-            align-items: center;
-            justify-content: center;
-            border-radius: 9999px;
-            background-color: #F1F5F9;
             color: #64748B;
             flex-shrink: 0;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .back-pill-icon svg {
-            width: 0.75rem;
-            height: 0.75rem;
             display: block;
+            transition: color 0.15s ease;
         }
 
-        .back-pill-btn:hover .back-pill-icon {
-            transform: translateX(-2px);
-            background-color: #D1FAE5;
-            color: #047857;
+        .back-btn-std:hover .back-btn-icon {
+            color: #059669;
         }
     </style>
     @stack('styles')
@@ -552,13 +500,5 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     @stack('scripts')
-
-    <!-- TOMBOL FLOATING WHATSAPP (Langsung sebelum </body> agar fixed di semua halaman) -->
-    @if(!auth()->check() || !auth()->user()->isAdmin())
-        <a href="https://wa.me/{{ $venueSettings['admin_whatsapp'] ?? '6281384665386' }}?text=Halo%20Admin%20SM%20Sport%20Center%20Pasar%20Minggu%2C%20saya%20ingin%20bertanya%20seputar%20jadwal%20lapangan" class="floating-whatsapp fixed bottom-5 right-5 z-50" style="position: fixed !important; bottom: 20px !important; right: 20px !important; z-index: 9999 !important;" target="_blank" rel="noopener noreferrer" aria-label="Chat WhatsApp Admin">
-            <i class="bi bi-whatsapp fs-5"></i>
-            <span>Chat Admin</span>
-        </a>
-    @endif
 </body>
 </html>

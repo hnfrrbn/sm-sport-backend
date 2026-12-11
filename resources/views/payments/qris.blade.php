@@ -5,6 +5,9 @@
     <div class="modern-shell">
         <div class="row justify-content-center">
             <div class="col-lg-6">
+                <div class="back-btn-wrap mb-4">
+                    <x-back-button :href="route('transactions.show', $transaction->id)" label="Kembali ke Detail" />
+                </div>
                 <div class="glass-card text-center">
                     <div class="hero-badge d-inline-flex mb-3">Pembayaran QRIS</div>
                     <h2 class="fw-bolder mb-4">Pembayaran QRIS milik Anda</h2>
@@ -39,9 +42,6 @@
                                 <i class="bi bi-check-circle"></i> Simulasikan Pembayaran (PAID)
                             </button>
                         @endif
-                        <a href="{{ route('transactions.show', $transaction->id) }}" class="btn btn-outline-secondary btn-lg">
-                            <i class="bi bi-arrow-left"></i> Kembali
-                        </a>
                     </div>
                 </div>
             </div>

@@ -5,16 +5,14 @@
 @section('content')
 <div class="container-fluid">
     <div class="modern-shell">
+        <div class="back-btn-wrap mb-4">
+            <x-back-button :href="route('customer.reservations')" label="Kembali ke Reservasi" />
+        </div>
         <div class="row align-items-center justify-content-between mb-4">
             <div class="col-lg-8">
                 <div class="hero-badge">Transaksi Saya</div>
                 <h1 class="display-6 fw-bolder mb-1">Riwayat pembayaran dan invoice dalam satu tampilan</h1>
                 <p class="text-muted mb-0">Lihat status pembayaran, cek rincian, dan akses invoice dengan cepat.</p>
-            </div>
-            <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
-                <a href="{{ route('customer.reservations') }}" class="btn btn-outline-primary btn-lg">
-                    <i class="bi bi-arrow-left"></i> Kembali ke Reservasi
-                </a>
             </div>
         </div>
 

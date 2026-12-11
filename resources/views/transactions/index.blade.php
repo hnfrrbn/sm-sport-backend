@@ -3,7 +3,10 @@
 @section('title', 'Daftar Transaksi')
 
 @section('content')
-<div class="container-fluid">
+<div class="container-fluid py-3">
+    <div class="back-btn-wrap mb-4">
+        <x-back-button :href="route('admin.dashboard')" label="Kembali ke Dashboard" />
+    </div>
     <div class="row mb-4 align-items-center">
         <div class="col-md-8">
             <div class="hero-badge">Backend Transactions</div>

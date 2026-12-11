@@ -3,9 +3,12 @@
 @section('title', 'Buat Lapangan')
 
 @section('content')
-<div class="container">
+<div class="container py-3">
     <div class="row justify-content-center">
         <div class="col-md-8">
+            <div class="back-btn-wrap mb-4">
+                <x-back-button :href="route('admin.fields.index')" label="Kembali ke Kelola Lapangan" />
+            </div>
             <div class="card">
                 <div class="card-header">
                     <i class="bi bi-plus-circle"></i> Tambah Lapangan Baru

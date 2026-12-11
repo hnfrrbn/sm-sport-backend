@@ -6,12 +6,8 @@
 <div class="container py-4 py-md-5 pb-20">
 
     <!-- Tombol Kembali ke Tentang Kami (Di atas Hero Banner) -->
-    <div class="mb-4">
-        <a href="{{ url('/') }}"
-           class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 text-decoration-none"
-           style="display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; border: 1px solid #e2e8f0; background-color: #ffffff; padding: 8px 16px; font-size: 0.875rem; font-weight: 600; color: #334155;">
-            <span>&larr; Kembali ke Tentang Kami</span>
-        </a>
+    <div class="back-btn-wrap mb-4">
+        <x-back-button :href="url('/')" label="Kembali ke Tentang Kami" />
     </div>
 
     <!-- 1. HERO BANNER MODERN DENGAN GRADASI EMERALD ELEGAN -->

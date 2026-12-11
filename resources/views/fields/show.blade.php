@@ -7,10 +7,8 @@
     <div class="row justify-content-center">
         <div class="col-lg-8">
             <!-- Navigasi Balik -->
-            <div class="mb-3">
-                <a href="{{ route('fields.index') }}" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar Lapangan
-                </a>
+            <div class="back-btn-wrap mb-4">
+                <x-back-button :href="route('fields.index')" label="Kembali ke Daftar Lapangan" />
             </div>
 
             <!-- Card Detail Lapangan Murni Teks & Info (Tanpa Gambar/Kotak Dekoratif) -->

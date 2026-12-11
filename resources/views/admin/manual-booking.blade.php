@@ -6,6 +6,10 @@
 <div class="container py-3">
     <div class="row justify-content-center">
         <div class="col-xl-10 col-lg-11">
+            <div class="back-btn-wrap mb-4">
+                <x-back-button :href="route('admin.dashboard')" label="Kembali ke Dashboard" />
+            </div>
+
             <!-- Header Atas Minimalis -->
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4 pb-2 border-bottom">
                 <div>
@@ -15,9 +19,6 @@
                     <h1 class="h3 fw-bold text-dark mb-1 mt-2">Input Booking Manual Kasir</h1>
                     <p class="text-muted small mb-0">Catat pemesanan langsung dari kasir untuk pelanggan yang tidak memesan lewat aplikasi.</p>
                 </div>
-                <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary px-3 py-2">
-                    <i class="bi bi-arrow-left me-1"></i> Kembali ke Dashboard
-                </a>
             </div>
 
             @if($errors->any())

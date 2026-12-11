@@ -3,6 +3,9 @@
 @section('content')
 <div class="container-fluid">
     <div class="modern-shell">
+        <div class="back-btn-wrap mb-4">
+            <x-back-button :href="auth()->user()?->isAdmin() ? route('admin.transactions.index') : route('customer.transactions')" label="Kembali ke Daftar Transaksi" />
+        </div>
         <div class="row align-items-center mb-4">
             <div class="col-lg-8">
                 <div class="hero-badge">Detail Transaksi</div>
@@ -101,7 +104,8 @@
                             @endif
                             <form action="{{ route('transactions.upload_proof', $transaction->id) }}" method="POST" enctype="multipart/form-data">
                                 @csrf
-                                <input type="file" name="payment_proof" class="form-control form-control-sm mb-2" accept="image/*,.pdf" required>
+                                <input type="file" name="payment_proof" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
+                                <div class="text-white-50 small mb-2">Format gambar yang didukung: JPG, JPEG, PNG, WEBP (maks. 5 MB).</div>
                                 <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold">
                                     <i class="bi bi-upload me-1"></i> Kirim Bukti Transfer
                                 </button>
@@ -144,9 +148,6 @@
                         @endif
                         <a href="{{ route('transactions.invoice', $transaction->id) }}" class="btn btn-secondary btn-lg d-flex align-items-center justify-content-center gap-2">
                             <i class="bi bi-file-earmark-text"></i> Lihat Invoice
-                        </a>
-                        <a href="{{ route('customer.transactions') }}" class="btn btn-outline-secondary btn-lg d-flex align-items-center justify-content-center gap-2">
-                            <i class="bi bi-arrow-left"></i> Kembali
                         </a>
                     </div>
                 </div>

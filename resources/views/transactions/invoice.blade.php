@@ -123,9 +123,9 @@
                 <button class="btn btn-outline-primary btn-lg d-flex align-items-center justify-content-center gap-2" onclick="window.print()" type="button">
                     <i class="bi bi-printer"></i> Cetak Bukti Pembayaran
                 </button>
-                <a href="{{ route('transactions.show', $transaction->id) }}" class="btn btn-outline-secondary btn-lg d-flex align-items-center justify-content-center gap-2">
-                    <i class="bi bi-arrow-left"></i> Kembali ke Detail
-                </a>
+                <div class="pt-2 d-print-none">
+                    <x-back-button :href="route('transactions.show', $transaction->id)" label="Kembali ke Detail" />
+                </div>
             </div>
         </div>
     </div>
