@@ -76,7 +76,7 @@
 
     <!-- Tabel Daftar Reservasi -->
     <div class="card bg-white border shadow-sm mb-4">
-        <div class="table-responsive">
+        <div class="table-responsive overflow-x-auto">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light small text-muted">
                     <tr>

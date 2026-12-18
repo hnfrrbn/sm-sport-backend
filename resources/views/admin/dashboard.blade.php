@@ -497,7 +497,7 @@
                 <small class="text-muted">Konfirmasi pesanan setelah pembayaran via WhatsApp diterima.</small>
             </div>
 
-            <div class="table-responsive">
+            <div class="table-responsive overflow-x-auto">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light small text-muted">
                         <tr>
@@ -689,7 +689,7 @@
         <!-- Area Scroll Internal Daftar Reservasi (Max 380px) -->
         <div class="rsv-scroll-container max-h-[380px] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl m-3 mt-0">
             <!-- Tampilan Tabel Desktop (>= 992px / lg:) -->
-            <div class="table-responsive d-none d-lg-block hidden lg:block">
+            <div class="table-responsive overflow-x-auto d-none d-lg-block hidden lg:block">
                 <table class="table table-hover align-middle mb-0" id="reservationsTable">
                     <thead class="table-light small text-muted sticky top-0 z-10 bg-slate-50" style="position: sticky; top: 0; z-index: 10; background-color: #F8FAFC;">
                         <tr>
@@ -1369,7 +1369,7 @@
                     @php
                         $logMonthsShort = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
                     @endphp
-                    <div class="table-responsive">
+                    <div class="table-responsive overflow-x-auto">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light small text-muted">
                                 <tr>

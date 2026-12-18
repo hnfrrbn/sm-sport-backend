@@ -375,6 +375,12 @@
         .back-btn-std:hover .back-btn-icon {
             color: #059669;
         }
+
+        .overflow-x-auto {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+            max-width: 100%;
+        }
     </style>
     @stack('styles')
 </head>

@@ -114,7 +114,7 @@
                             Riwayat Reservasi Lapangan (Panel Admin)
                         </h2>
                     </div>
-                    <div class="table-responsive">
+                    <div class="table-responsive overflow-x-auto">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light small text-muted">
                                 <tr>

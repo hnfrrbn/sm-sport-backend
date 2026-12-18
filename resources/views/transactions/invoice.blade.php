@@ -91,28 +91,30 @@
             <hr class="my-4">
 
             <h5 class="fw-bold mb-3"><i class="bi bi-receipt"></i> Rincian Biaya</h5>
-            <table class="table table-borderless">
-                <thead>
-                    <tr>
-                        <th class="fw-bold">Deskripsi</th>
-                        <th class="fw-bold text-end">Jumlah</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Biaya Lapangan</td>
-                        <td class="text-end">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td>
-                    </tr>
-                    <tr>
-                        <td>Pajak / Biaya Lainnya</td>
-                        <td class="text-end">-</td>
-                    </tr>
-                    <tr class="border-top border-primary-subtle">
-                        <td class="fw-bold">Total Bayar</td>
-                        <td class="text-end fw-bold text-primary invoice-total-amount">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="table-responsive overflow-x-auto">
+                <table class="table table-borderless mb-0">
+                    <thead>
+                        <tr>
+                            <th class="fw-bold">Deskripsi</th>
+                            <th class="fw-bold text-end">Jumlah</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Biaya Lapangan</td>
+                            <td class="text-end">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td>
+                        </tr>
+                        <tr>
+                            <td>Pajak / Biaya Lainnya</td>
+                            <td class="text-end">-</td>
+                        </tr>
+                        <tr class="border-top border-primary-subtle">
+                            <td class="fw-bold">Total Bayar</td>
+                            <td class="text-end fw-bold text-primary invoice-total-amount">Rp {{ number_format($transaction->amount, 0, ',', '.') }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <hr class="my-4">
 

@@ -441,7 +441,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     obs.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.08 });
+        }, { threshold: 0.01 });
 
         sections.forEach((sec, idx) => {
             if (idx === 0) {

@@ -20,7 +20,7 @@
             <div class="section-header-row">
                 <h3 class="mb-0"><i class="bi bi-credit-card"></i> Daftar Transaksi</h3>
             </div>
-            <div class="table-responsive">
+            <div class="table-responsive overflow-x-auto">
                 <table class="table table-hover mb-0 align-middle">
                     <thead>
                         <tr>

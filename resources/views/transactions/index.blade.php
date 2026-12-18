@@ -24,7 +24,7 @@
     </div>
 
     <div class="glass-card">
-        <div class="table-responsive">
+        <div class="table-responsive overflow-x-auto">
             <table class="table table-hover mb-0 align-middle">
                 <thead>
                     <tr>
